@@ -41,12 +41,12 @@ export function Settings() {
     if (!file) return
     try {
       const backup = parseBackup(await file.text())
-      if (confirm(t('Replace everything in the app with this backup?'))) {
+      if (confirm(t('Load this backup? Everything in the app now will be removed.'))) {
         await restoreBackup(backup)
-        setMessage(t('Backup restored.'))
+        setMessage(t('Backup loaded.'))
       }
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : t('Could not restore this file.'))
+      setMessage(err instanceof Error ? err.message : t('Could not load this file.'))
     }
     input.value = ''
   }
@@ -59,23 +59,23 @@ export function Settings() {
       </header>
       {budget !== undefined && <BudgetForm initial={budget} />}
       <section className="card">
-        <h2>{t('Appearance')}</h2>
+        <h2>{t('Light or dark')}</h2>
         <Segmented label={t('Theme')} value={theme} onChange={changeTheme} options={[['auto', t('Auto')], ['light', t('Light')], ['dark', t('Dark')]]} />
       </section>
       <ul className="rows">
-        <li><a className="row" href="#/region"><span className="badge"><Icon name="globe" /></span><span className="row-main"><b>{t('Region and language')}</b><small>{prefs.language === 'hi' ? 'हिन्दी' : 'English'} · {money(10000)} · {fullDate(today())}</small></span><Icon name="right" /></a></li>
+        <li><a className="row" href="#/region"><span className="badge"><Icon name="globe" /></span><span className="row-main"><b>{t('Country and language')}</b><small>{prefs.language === 'hi' ? 'हिन्दी' : 'English'} · {money(10000)} · {fullDate(today())}</small></span><Icon name="right" /></a></li>
         <li><a className="row" href="#/categories"><span className="badge"><Icon name="shapes" /></span><span className="row-main"><b>{t('Categories and budgets')}</b><small>{t('Subcategories, icons, monthly limits')}</small></span><Icon name="right" /></a></li>
-        <li><a className="row" href="#/recurring"><span className="badge"><Icon name="repeat" /></span><span className="row-main"><b>{t('Recurring')}</b><small>{t('Rent, EMI, subscriptions, salary')}</small></span><Icon name="right" /></a></li>
+        <li><a className="row" href="#/recurring"><span className="badge"><Icon name="repeat" /></span><span className="row-main"><b>{t('Repeat entries')}</b><small>{t('Rent, EMI, subscriptions, salary')}</small></span><Icon name="right" /></a></li>
       </ul>
       <ImportCard />
       <section className="card">
         <h2>{t('Backup')}</h2>
-        <p>{t('Your data lives only on this device. Save a backup file now and then, and before changing phones.')}</p>
+        <p>{t('Your data is saved only on this device. Save a backup often, and always before you change your phone.')}</p>
         <div className="actions">
           <button className="btn primary" onClick={async () => download(new File([await exportBackup()], `spendly-backup-${today()}.json`, { type: 'application/json' }))}>{t('Save backup')}</button>
-          <label className="btn">{t('Restore')}<input type="file" accept=".json,application/json" className="visually-hidden" onChange={restore} /></label>
+          <label className="btn">{t('Load backup')}<input type="file" accept=".json,application/json" className="visually-hidden" onChange={restore} /></label>
         </div>
-        <div className="quiet-actions"><button onClick={exportCsv}>{t('Export spends to Excel (CSV)')}</button></div>
+        <div className="quiet-actions"><button onClick={exportCsv}>{t('Download spends for Excel (CSV)')}</button></div>
         <p role="status">{message}</p>
       </section>
     </>
@@ -104,18 +104,18 @@ function ImportCard() {
     const undoing = added!
     setAdded(undefined)
     await undoImport(undoing)
-    setMessage(t('Import undone.'))
+    setMessage(t('Entries removed.'))
   }
   return (
     <section className="card">
-      <h2>{t('Import')}</h2>
-      <p>{t('Add spends or udhaar from a CSV file: from Cashew, a bank statement, or your own Excel sheet. It needs a Date and an Amount column. For udhaar, also Person and Type (gave or got).')}</p>
+      <h2>{t('Add from file')}</h2>
+      <p>{t('Bring your old spends or udhaar from a CSV file. It can be from your bank, Excel or the Cashew app. The file must have Date and Amount columns. For udhaar, also Person and Type (gave or got).')}</p>
       <div className="actions">
         <label className="btn">{t('Choose CSV file')}<input type="file" className="visually-hidden" onChange={choose}
           accept=".csv,.txt,text/csv,text/plain,text/comma-separated-values,application/csv,application/vnd.ms-excel" /></label>
       </div>
       <p role="status">{message}</p>
-      {added && <div className="quiet-actions"><button onClick={undo}>{t('Undo import')}</button></div>}
+      {added && <div className="quiet-actions"><button onClick={undo}>{t('Remove these entries')}</button></div>}
       {open && <ImportSheet {...open} onClose={() => setOpen(undefined)} onDone={(a) => {
         const n = a.txs.length + a.entries.length
         setOpen(undefined)
@@ -135,7 +135,7 @@ function BudgetForm({ initial }: { initial: number }) {
       return setMessage(t('Budget removed'))
     }
     const value = parseAmount(text)
-    if (!value) return setMessage(t('Enter an amount like 20000'))
+    if (!value) return setMessage(t('Write an amount, like 20000'))
     await db.settings.put({ key: 'budget', value })
     setMessage(t('Budget saved'))
   }

@@ -53,7 +53,7 @@ function CategorySheet({ category, parent, subs, onOpen, onClose }: {
 
   const onSubmit = useSubmit(async () => {
     const amount = budget.trim() ? parseAmount(budget) : undefined
-    if (amount === null) { setMessage(t('Enter a budget like 2000, or leave it empty')); return false }
+    if (amount === null) { setMessage(t('Write a budget, like 2000, or keep it empty')); return false }
     // A starter name shown in Hindi is kept as it is unless it was really changed.
     const row = { name: name === shownName ? (category.name ?? '') : name.trim(), emoji, budget: amount }
     if (!row.name) return false
@@ -65,7 +65,7 @@ function CategorySheet({ category, parent, subs, onOpen, onClose }: {
   const remove = async () => {
     if (!confirm(t(subs.length ? 'Delete {name} and its subcategories?' : 'Delete {name}?', { name: shownName }))) return
     const used = await deleteCategory(id!)
-    if (used) return setMessage(t(used > 1 ? "{name} is used by {n} entries, so it can't be deleted." : "{name} is used by 1 entry, so it can't be deleted.", { name: shownName, n: used }))
+    if (used) return setMessage(t(used > 1 ? '{name} has {n} entries, so you cannot delete it.' : '{name} has 1 entry, so you cannot delete it.', { name: shownName, n: used }))
     done()
   }
   return (

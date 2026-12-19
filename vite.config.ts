@@ -12,7 +12,7 @@ export default defineConfig({
       manifest: {
         name: 'Spendly',
         short_name: 'Spendly',
-        description: 'Expenses and udhaar in one place',
+        description: 'Spends and udhaar in one app',
         display: 'standalone',
         start_url: '/',
         background_color: '#f3f5f1',

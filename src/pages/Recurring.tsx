@@ -18,7 +18,7 @@ export function RecurringPage() {
     <>
       <header className="page-head">
         <a className="icon-btn" href="#/transactions" aria-label={t('Back to Spends')}><Icon name="left" /></a>
-        <h1>{t('Recurring')}</h1>
+        <h1>{t('Repeat entries')}</h1>
         <button className="btn small" onClick={() => setOpen('new')}>{t('Add')}</button>
       </header>
       {rules.length ? (
@@ -35,8 +35,8 @@ export function RecurringPage() {
         </ul>
       ) : (
         <Empty title={t('Rent, EMI, Netflix, salary')}>
-          <p>{t('Add it once. Spendly records it on its date, the next time you open the app.')}</p>
-          <button className="btn primary" onClick={() => setOpen('new')}>{t('Add recurring')}</button>
+          <p>{t('Add it one time. After the date comes, Spendly adds it by itself when you open the app.')}</p>
+          <button className="btn primary" onClick={() => setOpen('new')}>{t('Add repeat entry')}</button>
         </Empty>
       )}
       {open && <RecurringSheet rule={open === 'new' ? undefined : open} onClose={() => setOpen(undefined)} />}
@@ -67,12 +67,12 @@ function RecurringSheet({ rule, onClose }: { rule?: Recurring; onClose: () => vo
     return true
   })
   const remove = async () => {
-    if (!confirm(t('Stop this recurring entry? Past entries stay.'))) return
+    if (!confirm(t('Stop this repeat entry? Old entries will stay.'))) return
     await db.recurring.delete(rule!.id)
     onClose()
   }
   return (
-    <Sheet title={t(rule ? 'Edit recurring' : 'Add recurring')} onClose={onClose}>
+    <Sheet title={t(rule ? 'Edit repeat entry' : 'Add repeat entry')} onClose={onClose}>
       <form onSubmit={onSubmit}>
         <Segmented label={t('Type')} value={type} options={[['expense', t('Expense')], ['income', t('Income')]]}
           onChange={(v) => { setType(v); setCategoryId(undefined) }} />

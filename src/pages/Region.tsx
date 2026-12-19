@@ -22,7 +22,7 @@ export function Region() {
     <>
       <header className="page-head">
         <a className="icon-btn" href="#/settings" aria-label={t('Back to Settings')}><Icon name="left" /></a>
-        <h1>{t('Region and language')}</h1>
+        <h1>{t('Country and language')}</h1>
       </header>
       <section className="card">
         <h2>{t('Language')}</h2>
@@ -30,13 +30,13 @@ export function Region() {
       </section>
       <section className="card">
         {select('country', t('Country'), prefs.region, named('region', regions), (v) => setPrefs(regionDefaults(v)),
-          t('Sets the currency and formats below, and the country code for WhatsApp reminders.'))}
+          t('This sets the currency, date and time below, and the phone code for WhatsApp.'))}
         {select('currency', t('Currency'), prefs.currency, named('currency', currencies).map(([code, name]) => [code, `${name} (${symbol(code)})`]), (currency) => setPrefs({ currency }),
-          t('Changes the symbol only. Your amounts are not converted.'))}
+          t('Only the sign changes. Your amounts stay the same.'))}
         {/* Each choice is shown as it will look. */}
         {select('date', t('Date'), prefs.date, dateStyles.map((s) => [s, formatDate(today(), true, s)]), (v) => setPrefs({ date: v as Prefs['date'] }))}
         {select('time', t('Time'), prefs.clock, [['12', formatTime('14:30', '12')], ['24', formatTime('14:30', '24')]], (v) => setPrefs({ clock: v as Prefs['clock'] }))}
-        {select('numbers', t('Numbers'), prefs.numbers, [['indian', money(1e7, 'indian')], ['western', money(1e7, 'western')]], (v) => setPrefs({ numbers: v as Prefs['numbers'] }))}
+        {select('numbers', t('Number style'), prefs.numbers, [['indian', money(1e7, 'indian')], ['western', money(1e7, 'western')]], (v) => setPrefs({ numbers: v as Prefs['numbers'] }))}
       </section>
     </>
   )

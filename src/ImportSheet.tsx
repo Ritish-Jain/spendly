@@ -26,14 +26,14 @@ export function ImportSheet({ parsed, plan, onDone, onClose }: { parsed: Parsed;
     return true
   })
   return (
-    <Sheet title={t(udhaar ? 'Import udhaar' : 'Import spends')} onClose={onClose}>
+    <Sheet title={t(udhaar ? 'Add udhaar from file' : 'Add spends from file')} onClose={onClose}>
       <form className="sheet-stack" onSubmit={onSubmit}>
         {rows.length ? (
           <>
             <p className="preview-total"><b>{rows.length === 1 ? t('1 new entry') : t('{n} new entries', { n: rows.length })}</b><br />{dates[0] === dates.at(-1) ? fullDate(dates[0]) : t('{from} to {to}', { from: fullDate(dates[0]), to: fullDate(dates.at(-1)!) })}</p>
             <dl className="pair-values">{totals.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{money(value)}</dd></div>)}</dl>
             <div className="day">
-              <h3 className="day-head">{t('First few, to check')}</h3>
+              <h3 className="day-head">{t('Please check these first few')}</h3>
               <ul className="rows">
                 {rows.slice(0, 3).map((r, i) => (
                   <li key={i} className="row">
@@ -46,11 +46,11 @@ export function ImportSheet({ parsed, plan, onDone, onClose }: { parsed: Parsed;
           </>
         ) : <p className="preview-total"><b>{t('Nothing new to add')}</b></p>}
         {names.length > 0 && <p>{t(udhaar ? 'New people: {list}' : 'New categories: {list}', { list: few(names, 8) })}</p>}
-        {plan.repeats > 0 && <p>{t('{n} already in the app, left out', { n: plan.repeats })}</p>}
-        {[...parsed.skipped].map(([why, at]) => <p key={why}>{t('{n} left out, {why} (row {list})', { n: at.length, why: t(why), list: few(at, 5) })}</p>)}
+        {plan.repeats > 0 && <p>{t('{n} already in the app, not added again', { n: plan.repeats })}</p>}
+        {[...parsed.skipped].map(([why, at]) => <p key={why}>{t('{n} not added: {why} (row {list})', { n: at.length, why: t(why), list: few(at, 5) })}</p>)}
         <div className="actions">
           <button type="button" className="btn" onClick={onClose}>{t(rows.length ? 'Cancel' : 'Close')}</button>
-          {rows.length > 0 && <button className="btn primary">{t('Import')}</button>}
+          {rows.length > 0 && <button className="btn primary">{t('Add')}</button>}
         </div>
       </form>
     </Sheet>

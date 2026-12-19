@@ -6,7 +6,7 @@ import { prefs, t as text } from './prefs'
 
 export interface SpendRow { date: string; time: string; type: TxType; amount: number; note: string; category: string; subcategory: string }
 export interface UdhaarRow { date: string; type: Entry['type']; amount: number; note: string; person: string; due: string }
-export type Skip = 'no clear date' | 'no clear amount' | 'date is in the future' | 'no name' | 'type is not clear' | 'money lent or borrowed'
+export type Skip = 'date is not clear' | 'amount is not clear' | 'date has not come yet' | 'no name' | 'type is not clear' | 'udhaar entry'
 export type Parsed = { skipped: Map<Skip, number[]> } & ({ kind: 'spends'; rows: SpendRow[] } | { kind: 'udhaar'; rows: UdhaarRow[] })
 
 /** Column names after tidying. Earlier names win when a file has several. */
@@ -126,7 +126,7 @@ export function parseCsv(csv: string): Parsed {
     noteCols = names.flatMap((n, i) => (notes.includes(n) ? [i] : []))
     return cols.date >= 0 && [cols.amount, cols.out, cols.in, cols.gave, cols.got].some((c) => c >= 0)
   })
-  if (head < 0) throw new Error(text('Could not find a Date and an Amount column. The first row should name the columns.'))
+  if (head < 0) throw new Error(text('Date and Amount columns not found. Write the column names in the first row.'))
 
   const body = table.slice(head + 1).map((cells, i) => ({ cells, row: head + 2 + i })).filter((r) => r.cells.some(Boolean))
   const at = (cells: string[], col: number) => (cells[col] ?? '').replace(/^'(?=[=+\-@])/, '')
@@ -151,17 +151,17 @@ export function parseCsv(csv: string): Parsed {
     const skip = (why: Skip) => void skipped.set(why, [...(skipped.get(why) ?? []), row])
     const typeText = at(cells, cols.type)
     const date = readDate(at(cells, cols.date), monthFirst)
-    if (!date) { skip('no clear date'); continue }
-    if (date > now) { skip('date is in the future'); continue }
+    if (!date) { skip('date is not clear'); continue }
+    if (date > now) { skip('date has not come yet'); continue }
     // Cashew marks lending this way. It is not spending, and the file does not reliably say who it was with.
-    if (/TransactionSpecialType\.(credit|debt)/.test(typeText)) { skip('money lent or borrowed'); continue }
+    if (/TransactionSpecialType\.(credit|debt)/.test(typeText)) { skip('udhaar entry'); continue }
     if (udhaar && !at(cells, who)) { skip('no name'); continue }
 
     /** [money left you, paise] */
     const found: [boolean, number][] = []
     if (single) {
       const n = readAmount(at(cells, cols.amount))
-      if (!n) { skip('no clear amount'); continue }
+      if (!n) { skip('amount is not clear'); continue }
       const flag = at(cells, cols.in)
       let left: boolean
       if (udhaar) {
@@ -176,7 +176,7 @@ export function parseCsv(csv: string): Parsed {
     } else {
       const out = outCol >= 0 ? readAmount(at(cells, outCol).replace(/^-$/, '')) : 0
       const got = inCol >= 0 ? readAmount(at(cells, inCol).replace(/^-$/, '')) : 0
-      if (out === null || got === null || (!out && !got)) { skip('no clear amount'); continue }
+      if (out === null || got === null || (!out && !got)) { skip('amount is not clear'); continue }
       if (out) found.push([true, Math.abs(out)])
       if (got) found.push([false, Math.abs(got)])
     }
@@ -195,7 +195,7 @@ export async function readCsvFile(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const start = String.fromCharCode(...bytes.slice(0, 4))
   if (start.startsWith('PK') || start.startsWith('\xd0\xcf') || start === '%PDF')
-    throw new Error(text('This is an Excel or PDF file. Open it and save it as CSV first, then import that.'))
+    throw new Error(text('This is an Excel or PDF file. Open it, save it as CSV, then choose that file.'))
   if (start.startsWith('\xff\xfe')) return new TextDecoder('utf-16le').decode(bytes)
   if (start.startsWith('\xfe\xff')) return new TextDecoder('utf-16be').decode(bytes)
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes) } catch { return new TextDecoder('windows-1252').decode(bytes) }

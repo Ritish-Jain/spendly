@@ -150,9 +150,9 @@ export function openDue(entries: Pick<Entry, 'id' | 'type' | 'amount' | 'date' |
 export function dueLabel(due: string, now = today()) {
   const n = daysBetween(now, due)
   if (n < 0) return n === -1 ? t('1 day late') : t('{n} days late', { n: -n })
-  if (n === 0) return t('due today')
-  if (n === 1) return t('due tomorrow')
-  return n <= 30 ? t('due in {n} days', { n }) : t('due {date}', { date: fullDate(due) })
+  if (n === 0) return t('last date is today')
+  if (n === 1) return t('last date is tomorrow')
+  return n <= 30 ? t('{n} days left', { n }) : t('by {date}', { date: fullDate(due) })
 }
 
 /** Short enough for a calendar cell: 950, 1.2k, 3.5L, 2Cr, or 1.2M where lakhs are not used. */
@@ -173,7 +173,7 @@ export function whatsappLink(name: string, phone: string, balance: number, due?:
   const to = /^\s*(\+|00)/.test(phone) || digits.length > local.digits ? digits : local.code + digits
   const text = [
     t('Hi {name}, a small reminder: {amount} is still pending from the money I gave you.', { name, amount: money(balance) }),
-    due && t(due < today() ? 'It was due on {date}.' : 'It is due on {date}.', { date: fullDate(due) }),
+    due && t(due < today() ? 'The last date was {date}.' : 'Please return it by {date}.', { date: fullDate(due) }),
     t('Thanks!'),
   ].filter(Boolean).join(' ')
   return `https://wa.me/${to}?text=${encodeURIComponent(text)}`

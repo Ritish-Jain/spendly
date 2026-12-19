@@ -111,7 +111,7 @@ export async function exportBackup(): Promise<string> {
 
 /** Checks every row first, so a damaged file can never replace good data. */
 export function parseBackup(json: string): Backup {
-  const bad = () => new Error(text('This is not a valid Spendly backup file.'))
+  const bad = () => new Error(text('This is not a Spendly backup file.'))
   let b: any
   try { b = JSON.parse(json) } catch { throw bad() }
   // Version 1 files predate subcategories and recurring entries.

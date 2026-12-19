@@ -42,10 +42,10 @@ export function drawStatement(person: Person, entries: Entry[], trim: boolean): 
     if (!p) {
       c.fillStyle = '#14532d'
       c.beginPath(); c.roundRect(M, 215, W - 2 * M, 270, 28); c.fill()
-      const head = t(balance > 0 ? '{name} has to pay' : balance < 0 ? 'To be paid to {name}' : 'All settled', { name: person.name })
+      const head = t(balance > 0 ? '{name} has to pay' : balance < 0 ? '{name} will get' : 'All clear', { name: person.name })
       text(head, M + 40, 270, font(28), '#d3e6d8', 'left', W - 2 * M - 80)
       text(money(Math.abs(balance)), M + 40, 345, font(64, 700), '#fff', 'left', W - 2 * M - 80)
-      if (due) text(t('Due {date}', { date: fullDate(due.due) }), W - M - 40, 270, font(28, 600), '#fff', 'right')
+      if (due) text(t('Last date {date}', { date: fullDate(due.due) }), W - M - 40, 270, font(28, 600), '#fff', 'right')
       text(t('Given {amount}', { amount: money(gave) }), M + 40, 435, font(30, 600), '#fff', 'left', 460)
       text(t('Received {amount}', { amount: money(got) }), W / 2 + 10, 435, font(30, 600), '#fff', 'left', 460)
     }

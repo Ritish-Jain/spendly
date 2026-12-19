@@ -91,13 +91,13 @@ export function TxSheet({ tx, draft, onClose }: { tx?: Tx; draft?: Partial<Tx>; 
   }
   const onSubmit = useSubmit(save)
   const remove = async () => {
-    if (!confirm(t('Delete this transaction?'))) return
+    if (!confirm(t('Delete this entry?'))) return
     await db.txs.delete(tx!.id)
     onClose()
   }
 
   return (
-    <Sheet title={t(tx ? 'Edit transaction' : 'Add transaction')} onClose={onClose}>
+    <Sheet title={t(tx ? 'Edit entry' : 'Add entry')} onClose={onClose}>
       <form onSubmit={onSubmit}>
         <Segmented label={t('Type')} value={type} options={[['expense', t('Expense')], ['income', t('Income')]]}
           onChange={(v) => { setType(v); setPicked(undefined) }} />
@@ -108,7 +108,7 @@ export function TxSheet({ tx, draft, onClose }: { tx?: Tx; draft?: Partial<Tx>; 
         {!tx && (
           <label className="field"><span>{t('Repeat')}</span>
             <select value={every} onChange={(e) => setEvery(e.target.value as Every | '')}>
-              <option value="">{t('Does not repeat')}</option>
+              <option value="">{t('Only once')}</option>
               {Object.entries(everyLabel).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
             </select></label>
         )}

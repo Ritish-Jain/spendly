@@ -50,9 +50,9 @@ export function Stats() {
         <dl className="legend-values">
           <div><dt><i className="key expense" />{t('Spent')}</dt><dd>{money(current.expense)}</dd></div>
           <div><dt><i className="key income" />{t('Income')}</dt><dd>{money(current.income)}</dd></div>
-          <div><dt>{t(saved < 0 ? 'Overspent' : 'Saved')}</dt><dd>{money(Math.abs(saved))}</dd></div>
+          <div><dt>{t(saved < 0 ? 'Spent extra' : 'Saved')}</dt><dd>{money(Math.abs(saved))}</dd></div>
         </dl>
-        <div className="columns" role="group" aria-label={t('Last six months. Choose a month to see its figures.')}>
+        <div className="columns" role="group" aria-label={t('Last six months. Choose a month to see its amounts.')}>
           {byMonth.map((r) => (
             <button key={r.m} aria-pressed={r.m === month} onClick={() => pick(r.m)}
               title={t('{date}: spent {spent}, income {income}', { date: monthLabel(r.m), spent: money(r.expense), income: money(r.income) })}>
@@ -74,7 +74,7 @@ export function Stats() {
         </details>
       </section>
 
-      <div className="section-head"><h2>{t('Where it went')}</h2></div>
+      <div className="section-head"><h2>{t('Where your money went')}</h2></div>
       {ranked.length ? (
         <ul className="card bars">
           {ranked.map(([id, { amount, subs }]) => {

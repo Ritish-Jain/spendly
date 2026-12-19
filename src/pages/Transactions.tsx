@@ -33,7 +33,7 @@ export function Transactions() {
 
   return (
     <>
-      <header className="page-head"><h1>{t('Spends')}</h1><a className="btn small" href="#/recurring">{t('Recurring')}</a></header>
+      <header className="page-head"><h1>{t('Spends')}</h1><a className="btn small" href="#/recurring">{t('Repeat entries')}</a></header>
       <input className="search" type="search" placeholder={t('Search all months')} aria-label={t('Search all months')}
         value={query} onChange={(e) => setQuery(e.target.value)} />
       {!q && <>
@@ -45,10 +45,10 @@ export function Transactions() {
       {shown && categories && (shown.length ? (
         <>
           <p className="summary">{t('Spent')} <b>{money(sum.expense)}</b> · {t('Income')} <b>{money(sum.income)}</b></p>
-          <h2 className="visually-hidden">{t('Transactions')}</h2>
+          <h2 className="visually-hidden">{t('Entries')}</h2>
           <TxList byDay txs={shown} categories={categories} />
         </>
-      ) : <Empty title={q ? t('Nothing matches “{query}”', { query: query.trim() }) : calendar ? t('Nothing for {day}', { day: dayName }) : t('Nothing in this month')} />)}
+      ) : <Empty title={q ? t('Nothing found for “{query}”', { query: query.trim() }) : calendar ? t('No entry for {day}', { day: dayName }) : t('No entry in this month')} />)}
       {calendar && <button className="btn" onClick={() => setAdding(true)}>{t('Add for {day}', { day: dayName })}</button>}
       {adding && <TxSheet draft={{ date: day }} onClose={() => setAdding(false)} />}
     </>

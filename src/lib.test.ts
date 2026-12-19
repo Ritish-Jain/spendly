@@ -85,7 +85,7 @@ describe('due dates', () => {
   it('labels them in plain words', () => {
     expect(daysBetween('2026-02-28', '2026-03-01')).toBe(1)
     expect(['2026-06-05', '2026-06-09', '2026-06-10', '2026-06-11', '2026-06-15'].map((d) => dueLabel(d, now)))
-      .toEqual(['5 days late', '1 day late', 'due today', 'due tomorrow', 'due in 5 days'])
+      .toEqual(['5 days late', '1 day late', 'last date is today', 'last date is tomorrow', '5 days left'])
   })
 })
 
@@ -151,7 +151,7 @@ Bank,-900.0,INR,Rahul,,2026-01-02 09:00:00.000,false,TransactionSpecialType.cred
       { date: '2026-01-05', type: 'expense', amount: 25050, note: 'Lunch · with team', time: '13:20', category: 'Dining', subcategory: 'Office' },
       { date: '2026-01-01', type: 'income', amount: 5000000, note: 'Pay', time: '09:00', category: 'Income', subcategory: '' },
     ])
-    expect([...p.skipped]).toEqual([['money lent or borrowed', [4]]])
+    expect([...p.skipped]).toEqual([['udhaar entry', [4]]])
   })
   it('reads a bank statement that starts with account details', () => {
     const p = parseCsv(`Account Name,Someone
@@ -164,7 +164,7 @@ Txn Date,Value Date,Narration,Withdrawal Amt.,Deposit Amt.,Closing Balance
       { date: '2026-04-01', type: 'expense', amount: 125000, note: 'UPI-SWIGGY-1' },
       { date: '2026-04-02', type: 'income', amount: 6000000, note: 'SALARY' },
     ])
-    expect([...p.skipped]).toEqual([['no clear date', [6]]])
+    expect([...p.skipped]).toEqual([['date is not clear', [6]]])
   })
   it('takes the direction from the sign only when the file uses signs', () => {
     expect(rows('Date,Amount\n2026-01-01,5\n2026-01-02,6').map((r) => r.type)).toEqual(['expense', 'expense'])
@@ -181,8 +181,8 @@ Txn Date,Value Date,Narration,Withdrawal Amt.,Deposit Amt.,Closing Balance
     expect(parseCsv('Name,Date,Amount\nMilk,2026-01-01,60')).toMatchObject({ kind: 'spends', rows: [{ note: 'Milk', type: 'expense' }] })
   })
   it('refuses a file without the needed columns', () => {
-    expect(() => parseCsv('a,b\n1,2')).toThrow('Date and an Amount')
-    expect(() => parseCsv('')).toThrow('Date and an Amount')
+    expect(() => parseCsv('a,b\n1,2')).toThrow('Date and Amount')
+    expect(() => parseCsv('')).toThrow('Date and Amount')
   })
 })
 
@@ -220,7 +220,7 @@ describe('region and language', () => {
   it('speaks Hindi', () => {
     setPrefs({ language: 'hi' })
     expect(t('Spent in {month}', { month: 'x' })).toBe('x में खर्च')
-    expect(dueLabel(today())).toBe('आज की तारीख है')
+    expect(dueLabel(today())).toBe('आज आखिरी तारीख')
   })
   it('reads month-first files when that is the chosen style', () => {
     setPrefs(regionDefaults('US'))

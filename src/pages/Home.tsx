@@ -57,7 +57,7 @@ export function Home() {
         {budget > 0 ? (
           <>
             <div className={left < 0 ? 'meter over' : 'meter'}><i style={{ width: `${Math.min(100, (expense / budget) * 100)}%` }} /></div>
-            <p>{t(left >= 0 ? '{amount} left of {budget} budget' : '{amount} over your {budget} budget', { amount: money(Math.abs(left)), budget: money(budget) })}</p>
+            <p>{t(left >= 0 ? '{amount} left of {budget} budget' : '{amount} more than your {budget} budget', { amount: money(Math.abs(left)), budget: money(budget) })}</p>
           </>
         ) : <p><a href="#/settings">{t('Set a monthly budget')}</a></p>}
         <p className="hero-foot">{t('Income this month')} <b>{money(income)}</b></p>
@@ -65,12 +65,12 @@ export function Home() {
 
       <a className="split" href="#/udhaar">
         <span><small>{t('You will get')}</small><b className="in">{money(toGet)}</b></span>
-        <span><small>{t('You owe')}</small><b className="out">{money(toPay)}</b></span>
+        <span><small>{t('You will give')}</small><b className="out">{money(toPay)}</b></span>
         <Icon name="right" />
       </a>
 
       {dues.length > 0 && <>
-        <div className="section-head"><h2>{t('Udhaar due')}</h2></div>
+        <div className="section-head"><h2>{t('Udhaar dates')}</h2></div>
         <ul className="rows dues">
           {dues.map((d) => (
             <li key={d.id}>
@@ -91,7 +91,7 @@ export function Home() {
               <CategoryBadge category={c} />
               <b>{categoryName(c.name)}</b>
               <small className={c.spent > c.budget ? 'out' : undefined}>
-                {t(c.spent > c.budget ? '{amount} over of {budget}' : '{amount} left of {budget}', { amount: money(Math.abs(c.budget - c.spent)), budget: money(c.budget) })}
+                {t(c.spent > c.budget ? '{amount} more than {budget}' : '{amount} left of {budget}', { amount: money(Math.abs(c.budget - c.spent)), budget: money(c.budget) })}
               </small>
               <div className={c.spent > c.budget ? 'meter over' : 'meter'}><i style={{ width: `${Math.min(100, (c.spent / c.budget) * 100)}%` }} /></div>
             </li>
@@ -101,7 +101,7 @@ export function Home() {
 
       <div className="section-head"><h2>{t('Recent')}</h2>{recent.length > 0 && <a href="#/transactions">{t('See all')}</a>}</div>
       {recent.length ? <TxList txs={recent} categories={categories} />
-        : <Empty title={t('No spends yet')}><p>{t('Type “chai 20” above, or tap + to add your first expense.')}</p></Empty>}
+        : <Empty title={t('No spends yet')}><p>{t('Write “chai 20” above, or press + to add your first spend.')}</p></Empty>}
     </>
   )
 }

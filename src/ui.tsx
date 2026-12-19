@@ -67,7 +67,7 @@ export function useMoneyFields(initial?: MoneyValues, { optionalAmount = false, 
     read() {
       if (optionalAmount && !amount.trim()) return { amount: 0, date, note: note.trim(), due }
       const paise = parseAmount(amount)
-      if (!paise) { setError(t('Enter an amount above 0, like 250 or 99.50')); return null }
+      if (!paise) { setError(t('Write an amount, like 250 or 99.50')); return null }
       return { amount: paise, date, note: note.trim(), due }
     },
     amountField: (focus = true) => (
