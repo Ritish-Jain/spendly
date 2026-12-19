@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Icon } from './icons'
-import { addMonths, amountText, monthLabel, parseAmount, thisMonth, today } from './lib'
+import { addMonths, amountText, monthLabel, parseAmount, symbol, thisMonth, timeNow, today } from './lib'
+import { t } from './prefs'
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -17,7 +18,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       <div className="sheet-body">
         <header className="sheet-head">
           <h2>{title}</h2>
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
+          <button type="button" className="icon-btn" aria-label={t('Close')} onClick={onClose}><Icon name="close" /></button>
         </header>
         {children}
       </div>
@@ -40,47 +41,56 @@ export function Segmented<T extends string>({ label, options, value, onChange }:
 export function MonthPicker({ month, onChange }: { month: string; onChange: (m: string) => void }) {
   return (
     <div className="month-picker">
-      <button className="icon-btn" aria-label="Previous month" onClick={() => onChange(addMonths(month, -1))}><Icon name="left" /></button>
+      <button className="icon-btn" aria-label={t('Previous month')} onClick={() => onChange(addMonths(month, -1))}><Icon name="left" /></button>
       <span aria-live="polite">{monthLabel(month)}</span>
-      <button className="icon-btn" aria-label="Next month" disabled={month >= thisMonth()} onClick={() => onChange(addMonths(month, 1))}><Icon name="right" /></button>
+      <button className="icon-btn" aria-label={t('Next month')} disabled={month >= thisMonth()} onClick={() => onChange(addMonths(month, 1))}><Icon name="right" /></button>
     </div>
   )
 }
 
-type MoneyValues = { amount?: number; date?: string; note?: string; due?: string }
+type MoneyValues = { amount?: number; date?: string; time?: string; note?: string; due?: string }
 /** Amount, date, note and due date: the parts money forms are built from. `upcoming` asks for a date from today on. */
 export function useMoneyFields(initial?: MoneyValues, { optionalAmount = false, upcoming = false } = {}) {
   const [amount, setAmount] = useState(initial?.amount ? amountText(initial.amount) : '')
   const [date, setDate] = useState(initial?.date ?? today())
+  const [pickedTime, setTime] = useState(initial?.time)
+  const [now] = useState(timeNow)
+  // Until a time is set by hand it is the time now, but only for today: for another day it is not known.
+  const time = pickedTime ?? (date === today() ? now : '')
   const [note, setNote] = useState(initial?.note ?? '')
   const [due, setDue] = useState(initial?.due ?? '')
   const [error, setError] = useState('')
   return {
     note,
+    time,
     /** null when invalid (and shows why). An optional, empty amount reads as 0. */
     read() {
       if (optionalAmount && !amount.trim()) return { amount: 0, date, note: note.trim(), due }
       const paise = parseAmount(amount)
-      if (!paise) { setError('Enter an amount above 0, like 250 or 99.50'); return null }
+      if (!paise) { setError(t('Enter an amount above 0, like 250 or 99.50')); return null }
       return { amount: paise, date, note: note.trim(), due }
     },
     amountField: (focus = true) => (
       <label className="amount-field">
-        <span>{optionalAmount ? 'Amount (optional)' : 'Amount'}</span>
-        <div><b>₹</b>
+        <span>{t(optionalAmount ? 'Amount (optional)' : 'Amount')}</span>
+        <div><b>{symbol()}</b>
           <input data-autofocus={focus || undefined} inputMode="decimal" autoComplete="off" placeholder="0" value={amount}
             aria-invalid={!!error} onChange={(e) => { setAmount(e.target.value); setError('') }} />
         </div>
         {error && <em role="alert">{error}</em>}
       </label>
     ),
-    noteField: (placeholder = 'Optional') => (
-      <label className="field grow"><span>Note</span>
+    noteField: (placeholder = t('Optional')) => (
+      <label className="field grow"><span>{t('Note')}</span>
         <input value={note} maxLength={120} autoComplete="off" placeholder={placeholder} onChange={(e) => setNote(e.target.value)} /></label>
     ),
     dateField: (
-      <label className="field"><span>{upcoming ? 'Next date' : 'Date'}</span>
+      <label className="field"><span>{t(upcoming ? 'Next date' : 'Date')}</span>
         <input type="date" value={date} min={upcoming ? today() : '2000-01-01'} max={upcoming ? '2100-12-31' : today()} required onChange={(e) => setDate(e.target.value)} /></label>
+    ),
+    timeField: (
+      <label className="field"><span>{t('Time')}</span>
+        <input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
     ),
     dueField: (label: string) => (
       <label className="field"><span>{label}</span>
@@ -103,7 +113,7 @@ export function useSubmit(save: () => Promise<boolean | void>) {
       locked.current = (await save()) === true
     } catch {
       locked.current = false
-      alert('Could not save. Please try again.')
+      alert(t('Could not save. Please try again.'))
     }
   }
 }

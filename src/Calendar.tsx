@@ -1,5 +1,6 @@
 import type { Tx } from './db'
 import { fullDate, money, shortMoney, today, totals } from './lib'
+import { prefs, t } from './prefs'
 
 export function Calendar({ month, txs, day, onPick }: { month: string; txs: Tx[]; day: string; onPick: (date: string) => void }) {
   const [y, m] = month.split('-').map(Number)
@@ -12,8 +13,8 @@ export function Calendar({ month, txs, day, onPick }: { month: string; txs: Tx[]
   const top = Math.max(1, ...days.map((d) => d.expense))
   return (
     <div className="card calendar">
-      <div className="week" aria-hidden="true">{['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => <span key={i}>{d}</span>)}</div>
-      <div className="days" role="group" aria-label="Days of the month">
+      <div className="week" aria-hidden="true">{(prefs.language === 'hi' ? ['र', 'सो', 'मं', 'बु', 'गु', 'शु', 'श'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S']).map((d, i) => <span key={i}>{d}</span>)}</div>
+      <div className="days" role="group" aria-label={t('Days of the month')}>
         {days.map(({ date, income, expense }, i) => (
           <button key={date} disabled={date > today()} aria-pressed={date === day}
             aria-current={date === today() ? 'date' : undefined}
@@ -22,11 +23,11 @@ export function Calendar({ month, txs, day, onPick }: { month: string; txs: Tx[]
             <span aria-hidden="true">{i + 1}</span>
             <small aria-hidden="true">{expense ? shortMoney(expense) : ''}</small>
             {income > 0 && <i className="dot" aria-hidden="true" />}
-            <span className="visually-hidden">{fullDate(date)}: spent {money(expense)}, income {money(income)}</span>
+            <span className="visually-hidden">{t('{date}: spent {spent}, income {income}', { date: fullDate(date), spent: money(expense), income: money(income) })}</span>
           </button>
         ))}
       </div>
-      <p><i className="dot" aria-hidden="true" /> Income that day. Stronger colour means more spent.</p>
+      <p><i className="dot" aria-hidden="true" /> {t('Income that day. Stronger colour means more spent.')}</p>
     </div>
   )
 }

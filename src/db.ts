@@ -1,10 +1,12 @@
 import Dexie, { type EntityTable, type Transaction } from 'dexie'
-import { isDate, occurrence, today, type Every } from './lib'
+import { isDate, isTime, occurrence, today, type Every } from './lib'
+import { prefs, setPrefs, t as text } from './prefs'
 
 export type TxType = 'expense' | 'income'
 /** parentId 0 is a main category; otherwise it is a subcategory. Budgets are monthly and sit on main categories. */
 export interface Category { id: number; name: string; emoji: string; type: TxType; parentId: number; budget?: number }
-export interface Tx { id: number; type: TxType; amount: number; categoryId: number; date: string; note: string; recurringId?: number }
+/** time: local time of day such as 14:05, when known. */
+export interface Tx { id: number; type: TxType; amount: number; categoryId: number; date: string; time?: string; note: string; recurringId?: number }
 export interface Person { id: number; name: string; phone: string }
 /** gave: money left you. got: money came to you (returned, or borrowed). due: when it should be paid back, or ''. */
 export interface Entry { id: number; personId: number; type: 'gave' | 'got'; amount: number; date: string; note: string; due?: string }
@@ -96,21 +98,22 @@ export const runRecurring = () =>
   })
 
 const tables = ['categories', 'txs', 'people', 'entries', 'settings', 'recurring'] as const
-type Backup = { app: 'spendly'; version: 2 } & Record<(typeof tables)[number], unknown[]>
+/** prefs: currency and formats, so amounts come back in the currency they were saved in. Older files have none. */
+type Backup = { app: 'spendly'; version: 2; prefs?: unknown } & Record<(typeof tables)[number], unknown[]>
 
 export async function exportBackup(): Promise<string> {
   return db.transaction('r', db.tables, async () => {
-    const out: Record<string, unknown> = { app: 'spendly', version: 2 }
+    const out: Record<string, unknown> = { app: 'spendly', version: 2, prefs }
     for (const t of tables) out[t] = await db.table(t).toArray()
     return JSON.stringify(out)
   })
 }
 
 /** Checks every row first, so a damaged file can never replace good data. */
-export function parseBackup(text: string): Backup {
-  const bad = () => new Error('This is not a valid Spendly backup file.')
+export function parseBackup(json: string): Backup {
+  const bad = () => new Error(text('This is not a valid Spendly backup file.'))
   let b: any
-  try { b = JSON.parse(text) } catch { throw bad() }
+  try { b = JSON.parse(json) } catch { throw bad() }
   // Version 1 files predate subcategories and recurring entries.
   if (b?.app === 'spendly' && b.version === 1 && Array.isArray(b.categories))
     b = { ...b, version: 2, recurring: [], categories: b.categories.map((c: any) => ({ ...c, parentId: 0 })) }
@@ -128,7 +131,7 @@ export function parseBackup(text: string): Backup {
     [b.categories, b.txs, b.people, b.entries, b.recurring].every(unique) &&
     b.categories.every((c: any) => c && id(c.id) && name(c.name) && str(c.emoji) && txType(c.type) && parentOk(c) && (c.budget === undefined || amount(c.budget))) &&
     b.people.every((p: any) => p && id(p.id) && name(p.name) && str(p.phone)) &&
-    b.txs.every((t: any) => t && id(t.id) && txType(t.type) && amount(t.amount) && isDate(t.date) && str(t.note) && cats.has(t.categoryId)) &&
+    b.txs.every((t: any) => t && id(t.id) && txType(t.type) && amount(t.amount) && isDate(t.date) && str(t.note) && cats.has(t.categoryId) && (t.time === undefined || isTime(t.time))) &&
     b.entries.every((e: any) => e && id(e.id) && (e.type === 'gave' || e.type === 'got') && amount(e.amount) && isDate(e.date) && str(e.note) && people.has(e.personId) && (!e.due || isDate(e.due))) &&
     b.recurring.every((r: any) => r && id(r.id) && txType(r.type) && amount(r.amount) && str(r.note) && cats.has(r.categoryId) && ['week', 'month', 'year'].includes(r.every) && isDate(r.start) && id(r.done) && r.done >= 0) &&
     b.settings.every((s: any) => s && str(s.key) && typeof s.value === 'number')
@@ -143,5 +146,6 @@ export const restoreBackup = async (b: Backup) => {
       await db.table(t).bulkAdd(b[t])
     }
   })
+  if (b.prefs) setPrefs(b.prefs)
   await runRecurring()
 }

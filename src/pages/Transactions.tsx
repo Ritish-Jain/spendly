@@ -5,6 +5,7 @@ import { db } from '../db'
 import { dayLabel, money, newestFirst, thisMonth, today, totals } from '../lib'
 import { categoryPath, TxList, TxSheet, useCategories } from '../TxSheet'
 import { Empty, MonthPicker, Segmented } from '../ui'
+import { t } from '../prefs'
 
 export function Transactions() {
   const [month, setMonth] = useState(thisMonth)
@@ -20,11 +21,11 @@ export function Transactions() {
   const all = useLiveQuery(() => (q ? db.txs.toArray() : db.txs.where('date').startsWith(month).toArray()), [month, !!q])
 
   const shown = categories && all
-    ?.filter((t) => (calendar ? t.date === day : type === 'all' || t.type === type) &&
-      (!q || t.note.toLowerCase().includes(q) || categoryPath(categories, t.categoryId).toLowerCase().includes(q)))
+    ?.filter((x) => (calendar ? x.date === day : type === 'all' || x.type === type) &&
+      (!q || [x.note, categoryPath(categories, x.categoryId), categories.get(x.categoryId)?.name ?? ''].some((s) => s.toLowerCase().includes(q))))
     .sort(newestFirst)
   const sum = totals(shown ?? [])
-  const dayName = day === today() ? 'today' : dayLabel(day)
+  const dayName = day === today() ? t('today') : dayLabel(day)
   const changeMonth = (m: string) => {
     setMonth(m)
     setDay(m === thisMonth() ? today() : `${m}-01`)
@@ -32,23 +33,23 @@ export function Transactions() {
 
   return (
     <>
-      <header className="page-head"><h1>Spends</h1><a className="btn small" href="#/recurring">Recurring</a></header>
-      <input className="search" type="search" placeholder="Search all months" aria-label="Search all months"
+      <header className="page-head"><h1>{t('Spends')}</h1><a className="btn small" href="#/recurring">{t('Recurring')}</a></header>
+      <input className="search" type="search" placeholder={t('Search all months')} aria-label={t('Search all months')}
         value={query} onChange={(e) => setQuery(e.target.value)} />
       {!q && <>
-        <Segmented label="View" value={view} onChange={setView} options={[['list', 'List'], ['calendar', 'Calendar']]} />
+        <Segmented label={t('View')} value={view} onChange={setView} options={[['list', t('List')], ['calendar', t('Calendar')]]} />
         <MonthPicker month={month} onChange={changeMonth} />
       </>}
       {calendar ? <Calendar month={month} txs={all ?? []} day={day} onPick={setDay} />
-        : <Segmented label="Show" value={type} onChange={setType} options={[['all', 'All'], ['expense', 'Expense'], ['income', 'Income']]} />}
+        : <Segmented label={t('Show')} value={type} onChange={setType} options={[['all', t('All')], ['expense', t('Expense')], ['income', t('Income')]]} />}
       {shown && categories && (shown.length ? (
         <>
-          <p className="summary">Spent <b>{money(sum.expense)}</b> · Income <b>{money(sum.income)}</b></p>
-          <h2 className="visually-hidden">Transactions</h2>
+          <p className="summary">{t('Spent')} <b>{money(sum.expense)}</b> · {t('Income')} <b>{money(sum.income)}</b></p>
+          <h2 className="visually-hidden">{t('Transactions')}</h2>
           <TxList byDay txs={shown} categories={categories} />
         </>
-      ) : <Empty title={q ? `Nothing matches “${query.trim()}”` : calendar ? `Nothing for ${dayName}` : 'Nothing in this month'} />)}
-      {calendar && <button className="btn" onClick={() => setAdding(true)}>Add for {dayName}</button>}
+      ) : <Empty title={q ? t('Nothing matches “{query}”', { query: query.trim() }) : calendar ? t('Nothing for {day}', { day: dayName }) : t('Nothing in this month')} />)}
+      {calendar && <button className="btn" onClick={() => setAdding(true)}>{t('Add for {day}', { day: dayName })}</button>}
       {adding && <TxSheet draft={{ date: day }} onClose={() => setAdding(false)} />}
     </>
   )

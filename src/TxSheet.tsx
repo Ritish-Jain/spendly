@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Category, type Tx, type TxType } from './db'
-import { dayLabel, everyLabel, money, occurrence, today, totals, type Every } from './lib'
+import { dayLabel, everyLabel, formatTime, money, occurrence, today, totals, type Every } from './lib'
+import { categoryName, t } from './prefs'
 import { CategoryBadge, Glyph } from './icons'
 import { guessCategory } from './quick'
 import { Segmented, Sheet, useMoneyFields, useSubmit } from './ui'
@@ -16,7 +17,7 @@ export const noteHistory = async () => (await db.txs.reverse().limit(500).toArra
 export function categoryPath(categories: Map<number, Category>, id: number) {
   const c = categories.get(id)
   const parent = c?.parentId ? categories.get(c.parentId) : undefined
-  return parent ? `${parent.name} › ${c!.name}` : (c?.name ?? '')
+  return parent ? `${categoryName(parent.name)} › ${categoryName(c!.name)}` : categoryName(c?.name ?? '')
 }
 
 export function CategoryPicker({ categories, type, value, onChange, error }: {
@@ -34,22 +35,22 @@ export function CategoryPicker({ categories, type, value, onChange, error }: {
   }, [main])
   const chip = (c: Category, on: boolean, next = c.id) => (
     <button key={c.id} type="button" aria-pressed={on} onClick={() => { tapped.current = true; onChange(next) }}>
-      {c.parentId ? <Glyph emoji={c.emoji} /> : <CategoryBadge category={c} />}<span>{c.name}</span>
+      {c.parentId ? <Glyph emoji={c.emoji} /> : <CategoryBadge category={c} />}<span>{categoryName(c.name)}</span>
     </button>
   )
   const tiles = list.filter((c) => !c.parentId).map((c) => chip(c, c.id === main))
   // Subcategories open right under the row of the chosen category (rows are 4 wide), where the eye already is.
   if (subs.length) tiles.splice(Math.ceil((list.filter((c) => !c.parentId).findIndex((c) => c.id === main) + 1) / 4) * 4, 0, (
-    <div key="subs" ref={subsRef} className="chips subs" role="group" aria-label="Subcategory, optional">
+    <div key="subs" ref={subsRef} className="chips subs" role="group" aria-label={t('Subcategory, optional')}>
       {/* Tapping the chosen one again goes back to the main category. */}
       {subs.map((c) => chip(c, c.id === value, c.id === value ? main : c.id))}
     </div>
   ))
   return (
     <fieldset className="chips tiles">
-      <legend>Category</legend>
+      <legend>{t('Category')}</legend>
       {tiles}
-      {error && !chosen && <em role="alert">Choose a category</em>}
+      {error && !chosen && <em role="alert">{t('Choose a category')}</em>}
     </fieldset>
   )
 }
@@ -62,7 +63,7 @@ export function TxSheet({ tx, draft, onClose }: { tx?: Tx; draft?: Partial<Tx>; 
   const [picked, setPicked] = useState(initial?.categoryId)
   const [catError, setCatError] = useState(false)
   const [every, setEvery] = useState<Every | ''>('')
-  const fields = useMoneyFields(initial)
+  const fields = useMoneyFields(tx ? { ...tx, time: tx.time ?? '' } : draft)
   const type = chosenType ?? 'expense'
   // Until a category is picked by hand, the note picks one.
   const guess = picked ? undefined : guessCategory(fields.note, [...(categories?.values() ?? [])].filter((c) => c.type === type), history ?? [])
@@ -73,15 +74,16 @@ export function TxSheet({ tx, draft, onClose }: { tx?: Tx; draft?: Partial<Tx>; 
     if (!categoryId) setCatError(true)
     if (!v || !categoryId) return false
     const { due: _, ...money } = v
-    const row = { ...money, type, categoryId }
+    // An entry saved without a time has no time at all, rather than an empty one.
+    const row = { ...money, time: fields.time || undefined, type, categoryId }
     if (tx) await db.txs.update(tx.id, row)
     else await db.transaction('rw', db.txs, db.recurring, async () => {
       if (!every) return void (await db.txs.add(row))
-      const { date, ...rule } = row
+      const { date, time: _, ...rule } = row
       // Catch up straight away when the first date is in the past.
       const id = (await db.recurring.add({ ...rule, every, start: date, done: 0 })) as number
       let done = 0
-      for (let d; (d = occurrence(date, every, done)) <= today(); done++) await db.txs.add({ ...row, date: d, recurringId: id })
+      for (let d; (d = occurrence(date, every, done)) <= today(); done++) await db.txs.add({ ...rule, date: d, recurringId: id })
       await db.recurring.update(id, { done })
     })
     onClose()
@@ -89,32 +91,30 @@ export function TxSheet({ tx, draft, onClose }: { tx?: Tx; draft?: Partial<Tx>; 
   }
   const onSubmit = useSubmit(save)
   const remove = async () => {
-    if (!confirm('Delete this transaction?')) return
+    if (!confirm(t('Delete this transaction?'))) return
     await db.txs.delete(tx!.id)
     onClose()
   }
 
   return (
-    <Sheet title={tx ? 'Edit transaction' : 'Add transaction'} onClose={onClose}>
+    <Sheet title={t(tx ? 'Edit transaction' : 'Add transaction')} onClose={onClose}>
       <form onSubmit={onSubmit}>
-        <Segmented label="Type" value={type} options={[['expense', 'Expense'], ['income', 'Income']]}
-          onChange={(t) => { setType(t); setPicked(undefined) }} />
+        <Segmented label={t('Type')} value={type} options={[['expense', t('Expense')], ['income', t('Income')]]}
+          onChange={(v) => { setType(v); setPicked(undefined) }} />
         {fields.amountField()}
-        {fields.noteField('Optional, like chai or petrol')}
+        {fields.noteField(t('Optional, like chai or petrol'))}
         <CategoryPicker categories={categories} type={type} value={categoryId} error={catError} onChange={setPicked} />
-        <div className="field-row">
-          {fields.dateField}
-          {!tx && (
-            <label className="field grow"><span>Repeat</span>
-              <select value={every} onChange={(e) => setEvery(e.target.value as Every | '')}>
-                <option value="">Does not repeat</option>
-                {Object.entries(everyLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select></label>
-          )}
-        </div>
+        <div className="field-row">{fields.dateField}{fields.timeField}</div>
+        {!tx && (
+          <label className="field"><span>{t('Repeat')}</span>
+            <select value={every} onChange={(e) => setEvery(e.target.value as Every | '')}>
+              <option value="">{t('Does not repeat')}</option>
+              {Object.entries(everyLabel).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}
+            </select></label>
+        )}
         <div className="actions">
-          {tx && <button type="button" className="btn danger" onClick={remove}>Delete</button>}
-          <button className="btn primary">Save</button>
+          {tx && <button type="button" className="btn danger" onClick={remove}>{t('Delete')}</button>}
+          <button className="btn primary">{t('Save')}</button>
         </div>
       </form>
     </Sheet>
@@ -126,16 +126,16 @@ export function TxList({ txs, categories, byDay = false }: { txs: Tx[]; categori
   const [editing, setEditing] = useState<Tx>()
   const list = (rows: Tx[]) => (
     <ul className="rows">
-      {rows.map((t) => {
-        const c = categories.get(t.categoryId)
-        const detail = [(t.note || c?.parentId) && categoryPath(categories, t.categoryId), !byDay && dayLabel(t.date), t.recurringId && 'Repeats']
+      {rows.map((x) => {
+        const c = categories.get(x.categoryId)
+        const detail = [(x.note || c?.parentId) && categoryPath(categories, x.categoryId), byDay ? x.time && formatTime(x.time) : dayLabel(x.date), x.recurringId && t('Repeats')]
           .filter(Boolean).join(' · ')
         return (
-          <li key={t.id}>
-            <button className="row" onClick={() => setEditing(t)}>
+          <li key={x.id}>
+            <button className="row" onClick={() => setEditing(x)}>
               <CategoryBadge category={c} />
-              <span className="row-main"><b>{t.note || c?.name}</b>{detail && <small>{detail}</small>}</span>
-              <span className={t.type === 'income' ? 'num in' : 'num'}>{t.type === 'income' ? '+' : '−'}{money(t.amount)}</span>
+              <span className="row-main"><b>{x.note || categoryName(c?.name ?? '')}</b>{detail && <small>{detail}</small>}</span>
+              <span className={x.type === 'income' ? 'num in' : 'num'}>{x.type === 'income' ? '+' : '−'}{money(x.amount)}</span>
             </button>
           </li>
         )

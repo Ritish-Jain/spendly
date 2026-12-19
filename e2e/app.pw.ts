@@ -233,7 +233,7 @@ check('udhaar does not touch spending', async (p) => {
 })
 check('budget over, change, remove', async (p) => {
   await go(p, '#/settings')
-  const f = p.getByLabel('Monthly budget in rupees'),
+  const f = p.getByLabel('Monthly budget'),
     s = p.locator('form.card').getByRole('button')
   await f.fill('100')
   await s.click()
@@ -527,6 +527,7 @@ for (const scheme of ['light', 'dark'])
         '#/settings',
         '#/categories',
         '#/recurring',
+        '#/region',
       ]) {
         await go(p, h)
         await run(h)
@@ -943,6 +944,161 @@ check('subcategories open in view when a category is chosen', async (p) => {
     assert.ok(box.y >= tile.y + tile.height - 1 && box.y - tile.y - tile.height < 20, `${cat}: right under its row`)
   }
 })
+
+/** Every stored row of a table. */
+const rows = (p, s) =>
+  p.evaluate(
+    (s) =>
+      new Promise<any[]>((ok) => {
+        const r = indexedDB.open('spendly')
+        r.onsuccess = () => {
+          const q = r.result.transaction(s).objectStore(s).getAll()
+          q.onsuccess = () => { r.result.close(); ok(q.result) }
+        }
+      }),
+    s,
+  )
+
+check('region changes how money, dates and times look, never the amounts', async (p) => {
+  await addTx(p, '123456.50', 'Food', 'party')
+  await has(p, '₹1,23,456.50')
+  await go(p, '#/region')
+  await p.getByLabel('Country').selectOption('US')
+  await go(p, '#/transactions')
+  await has(p, '$123,456.50')
+  assert.ok(!(await text(p)).includes('₹'), 'no rupee sign left')
+  await openAdd(p)
+  await has(p, '$')
+  await p.keyboard.press('Escape')
+  await closed(p)
+
+  await go(p, '#/region')
+  await p.getByLabel('Currency').selectOption('AED')
+  await p.getByLabel('Date', { exact: true }).selectOption('dmy')
+  await p.reload()
+  assert.equal(await p.getByLabel('Currency').inputValue(), 'AED', 'choices survive a reload')
+  await go(p, '#/')
+  await has(p, 'AED')
+  assert.equal((await rows(p, 'txs'))[0].amount, 12345650)
+})
+
+check('a transaction keeps its time, shown in the chosen style', async (p) => {
+  const inDay = (time: string) => p.locator('.row small', { hasText: time })
+  await p.clock.setFixedTime('2026-03-20T14:05:00+05:30')
+  await addTx(p, '10', 'Food', 'one')
+  await openAdd(p)
+  await D(p).locator('.amount-field input').fill('20')
+  await D(p).locator('.tiles > button', { hasText: 'Food' }).click()
+  await D(p).getByLabel('Time').fill('09:30')
+  await save(p)
+  await closed(p)
+  // For another day the time is not known, so none is made up.
+  await openAdd(p)
+  await D(p).locator('.amount-field input').fill('30')
+  await D(p).locator('.tiles > button', { hasText: 'Food' }).click()
+  await D(p).getByLabel('Date').fill('2026-03-19')
+  assert.equal(await D(p).getByLabel('Time').inputValue(), '')
+  await save(p)
+  await closed(p)
+  assert.deepEqual((await rows(p, 'txs')).map((t) => t.time), ['14:05', '09:30', undefined])
+  await go(p, '#/transactions')
+  await inDay('2:05 pm').waitFor()
+  await go(p, '#/region')
+  await p.getByLabel('Time').selectOption('24')
+  await go(p, '#/transactions')
+  await inDay('14:05').waitFor()
+  // Editing something else leaves the time alone.
+  await p.locator('.row', { hasText: 'one' }).click()
+  await D(p).getByLabel('Note').fill('two')
+  await save(p)
+  await closed(p)
+  assert.equal((await rows(p, 'txs'))[0].time, '14:05')
+})
+
+check('a backup brings back the currency and language', async (p) => {
+  await go(p, '#/region')
+  await p.getByLabel('Country').selectOption('GB')
+  await p.getByRole('button', { name: 'हिन्दी' }).click()
+  await go(p, '#/settings')
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'बैकअप सेव करें' }).click()])
+  const buffer = readFileSync(await dl.path())
+  await p.evaluate(() => localStorage.clear())
+  await p.reload()
+  await has(p, 'Monthly budget')
+  await p.locator('[type=file][accept^=".json"]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer })
+  await has(p, 'महीने का बजट')
+  await go(p, '#/')
+  await has(p, '£0')
+})
+
+check(
+  'every screen is in Hindi and fits a 320px screen',
+  async (p) => {
+    const day = (n) => p.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA') }, n)
+    await addPerson(p, 'राहुल', '5000', 'I gave', '9876543210')
+    await addTx(p, '100', 'Food', 'चाय')
+    await go(p, '#/region')
+    await p.getByRole('button', { name: 'हिन्दी' }).click()
+    assert.equal(await p.evaluate(() => document.documentElement.lang), 'hi')
+
+    const bad: string[] = []
+    // Names, file formats and the column names a CSV must have stay in English.
+    const keep = /Spendly|EMI|Netflix|WhatsApp|CSV|Excel|Cashew|PDF|English|Person|Type|Date|Amount|gave|got|INR|\b(am|pm|k|L)\b/g
+    const look = async (where: string) => {
+      const found = await p.evaluate(() => {
+        const out: string[] = []
+        const root = document.querySelector('dialog') ?? document.body
+        const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        while (walk.nextNode()) if (!walk.currentNode.parentElement!.closest('script, style, option')) out.push(walk.currentNode.textContent!)
+        for (const e of root.querySelectorAll('[aria-label], [placeholder], [title]')) out.push(...['aria-label', 'placeholder', 'title'].map((a) => e.getAttribute(a) ?? ''))
+        return out
+      })
+      for (const f of found) if (/[a-z]{2}/i.test(f.replace(keep, ''))) bad.push(`${where}: ${f}`)
+      const wide = await p.evaluate(() => [document.documentElement, document.querySelector('dialog')].some((e) => e && e.scrollWidth > e.clientWidth + 1))
+      if (wide) bad.push(`${where}: wider than the screen`)
+    }
+    for (const h of ['#/', '#/transactions', '#/stats', '#/udhaar', '#/udhaar/1', '#/recurring', '#/settings', '#/region']) {
+      await go(p, h)
+      await p.locator('h1').waitFor()
+      await p.waitForTimeout(250)
+      await look(h)
+    }
+    await go(p, '#/transactions')
+    await p.getByRole('button', { name: 'कैलेंडर' }).click()
+    await p.locator('.days').waitFor()
+    await look('calendar')
+    await openAdd(p)
+    await D(p).locator('.tiles > button', { hasText: 'खाना' }).click()
+    await look('add form')
+    await D(p).getByLabel('रकम').fill('40')
+    await D(p).locator('.subs button', { hasText: 'चाय-नाश्ता' }).click()
+    await D(p).getByRole('button', { name: 'सेव करें' }).click()
+    await closed(p)
+    await go(p, '#/udhaar/1')
+    await p.getByRole('button', { name: 'हिसाब भेजें' }).click()
+    await look('statement')
+    await p.keyboard.press('Escape')
+    await closed(p)
+    await importFile(p, `Date,Amount,Note\n${await day(-1)},50,दूध\n,5,`)
+    await D(p).waitFor()
+    await look('import')
+    await p.keyboard.press('Escape')
+    await closed(p)
+    assert.deepEqual(bad, [])
+
+    // Quick entry works with Hindi words, and a starter category opened in Hindi is not renamed by saving it.
+    await go(p, '#/')
+    await p.locator('.quick input').fill('पेट्रोल 500')
+    await p.locator('.quick button').first().click()
+    await has(p, 'सफ़र › पेट्रोल में ₹500 जोड़ा')
+    await go(p, '#/categories')
+    await p.locator('.row', { hasText: 'खाना' }).click()
+    await D(p).getByRole('button', { name: 'सेव करें' }).click()
+    await closed(p)
+    assert.ok((await rows(p, 'categories')).some((c) => c.name === 'Food'))
+  },
+  { viewport: { width: 320, height: 640 } },
+)
 
 test('works offline after the first visit', async ({ browser, browserName }) => {
   test.skip(browserName !== 'chromium', 'Playwright can only switch service workers offline in Chromium')

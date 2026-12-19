@@ -83,9 +83,9 @@ export async function planImport(parsed: Parsed): Promise<Plan> {
     }
     return learned.get(noteKey(type, note)) ?? guessCategory(note, categories.filter((c) => c.type === type), [])?.id ?? findOrAdd(type, 'Other')
   }
-  for (const { category, subcategory, ...row } of parsed.rows) {
+  for (const { category, subcategory, time, ...row } of parsed.rows) {
     if (isRepeat(key(row))) plan.repeats++
-    else plan.txs.push({ ...row, categoryId: categoryFor(row.type, category, subcategory, row.note) })
+    else plan.txs.push({ ...row, ...(time && { time }), categoryId: categoryFor(row.type, category, subcategory, row.note) })
   }
   return plan
 }

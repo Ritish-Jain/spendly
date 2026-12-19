@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Tx } from '../db'
 import { dueLabel, ledger, money, monthLabel, newestFirst, openDue, thisMonth, today, daysBetween, totals } from '../lib'
 import { guessCategory, parseQuick } from '../quick'
+import { categoryName, t } from '../prefs'
 import { categoryPath, noteHistory, TxList, TxSheet, useCategories } from '../TxSheet'
 import { CategoryBadge, Icon } from '../icons'
 import { Empty, useSubmit } from '../ui'
@@ -34,9 +35,9 @@ export function Home() {
   if (!data || !categories) return null
   const { txs, income, expense, recent, toGet, toPay, dues, budget } = data
   const left = budget - expense
-  const spent = (id: number) => txs.reduce((sum, t) => {
-    const c = categories.get(t.categoryId)
-    return c?.id === id || c?.parentId === id ? sum + t.amount : sum
+  const spent = (id: number) => txs.reduce((sum, x) => {
+    const c = categories.get(x.categoryId)
+    return c?.id === id || c?.parentId === id ? sum + x.amount : sum
   }, 0)
   const budgets = [...categories.values()].filter((c) => c.budget).map((c) => ({ ...c, budget: c.budget!, spent: spent(c.id) }))
     .sort((a, b) => b.spent / b.budget - a.spent / a.budget)
@@ -45,37 +46,37 @@ export function Home() {
     <>
       <header className="page-head">
         <h1>Spendly</h1>
-        <a className="icon-btn" href="#/settings" aria-label="Settings"><Icon name="gear" /></a>
+        <a className="icon-btn" href="#/settings" aria-label={t('Settings')}><Icon name="gear" /></a>
       </header>
 
       <QuickAdd />
 
       <section className="hero">
-        <p>Spent in {monthLabel(month).split(' ')[0]}</p>
+        <p>{t('Spent in {month}', { month: monthLabel(month, 'name') })}</p>
         <strong className="big">{money(expense)}</strong>
         {budget > 0 ? (
           <>
             <div className={left < 0 ? 'meter over' : 'meter'}><i style={{ width: `${Math.min(100, (expense / budget) * 100)}%` }} /></div>
-            <p>{left >= 0 ? `${money(left)} left of ${money(budget)} budget` : `${money(-left)} over your ${money(budget)} budget`}</p>
+            <p>{t(left >= 0 ? '{amount} left of {budget} budget' : '{amount} over your {budget} budget', { amount: money(Math.abs(left)), budget: money(budget) })}</p>
           </>
-        ) : <p><a href="#/settings">Set a monthly budget</a></p>}
-        <p className="hero-foot">Income this month <b>{money(income)}</b></p>
+        ) : <p><a href="#/settings">{t('Set a monthly budget')}</a></p>}
+        <p className="hero-foot">{t('Income this month')} <b>{money(income)}</b></p>
       </section>
 
       <a className="split" href="#/udhaar">
-        <span><small>You will get</small><b className="in">{money(toGet)}</b></span>
-        <span><small>You owe</small><b className="out">{money(toPay)}</b></span>
+        <span><small>{t('You will get')}</small><b className="in">{money(toGet)}</b></span>
+        <span><small>{t('You owe')}</small><b className="out">{money(toPay)}</b></span>
         <Icon name="right" />
       </a>
 
       {dues.length > 0 && <>
-        <div className="section-head"><h2>Udhaar due</h2></div>
+        <div className="section-head"><h2>{t('Udhaar due')}</h2></div>
         <ul className="rows dues">
           {dues.map((d) => (
             <li key={d.id}>
               <a className="row" href={`#/udhaar/${d.id}`}>
                 <span className="row-main"><b>{d.name}</b><small className={d.late ? 'out' : undefined}>{dueLabel(d.due)}</small></span>
-                <span className="row-end"><span className="num">{money(d.late || Math.abs(d.balance))}</span><small>{d.balance > 0 ? 'to get' : 'to pay'}</small></span>
+                <span className="row-end"><span className="num">{money(d.late || Math.abs(d.balance))}</span><small>{t(d.balance > 0 ? 'to get' : 'to pay')}</small></span>
               </a>
             </li>
           ))}
@@ -83,14 +84,14 @@ export function Home() {
       </>}
 
       {budgets.length > 0 && <>
-        <div className="section-head"><h2>Category budgets</h2><a href="#/categories">Edit</a></div>
+        <div className="section-head"><h2>{t('Category budgets')}</h2><a href="#/categories">{t('Edit')}</a></div>
         <ul className="card budgets">
           {budgets.map((c) => (
             <li key={c.id}>
               <CategoryBadge category={c} />
-              <b>{c.name}</b>
+              <b>{categoryName(c.name)}</b>
               <small className={c.spent > c.budget ? 'out' : undefined}>
-                {c.spent > c.budget ? `${money(c.spent - c.budget)} over` : `${money(c.budget - c.spent)} left`} of {money(c.budget)}
+                {t(c.spent > c.budget ? '{amount} over of {budget}' : '{amount} left of {budget}', { amount: money(Math.abs(c.budget - c.spent)), budget: money(c.budget) })}
               </small>
               <div className={c.spent > c.budget ? 'meter over' : 'meter'}><i style={{ width: `${Math.min(100, (c.spent / c.budget) * 100)}%` }} /></div>
             </li>
@@ -98,9 +99,9 @@ export function Home() {
         </ul>
       </>}
 
-      <div className="section-head"><h2>Recent</h2>{recent.length > 0 && <a href="#/transactions">See all</a>}</div>
+      <div className="section-head"><h2>{t('Recent')}</h2>{recent.length > 0 && <a href="#/transactions">{t('See all')}</a>}</div>
       {recent.length ? <TxList txs={recent} categories={categories} />
-        : <Empty title="No spends yet"><p>Type “chai 20” above, or tap + to add your first expense.</p></Empty>}
+        : <Empty title={t('No spends yet')}><p>{t('Type “chai 20” above, or tap + to add your first expense.')}</p></Empty>}
     </>
   )
 }
@@ -115,27 +116,27 @@ function QuickAdd() {
 
   const onSubmit = useSubmit(async () => {
     if (!text.trim() || !categories) return
-    const { amount, note, date } = parseQuick(text)
+    const { amount, note, date, time } = parseQuick(text)
     const c = guessCategory(note, [...categories.values()], await noteHistory())
-    const known = { note, date, ...(amount && { amount }), ...(c && { categoryId: c.id, type: c.type }) }
+    const known = { note, date, ...(time && { time }), ...(amount && { amount }), ...(c && { categoryId: c.id, type: c.type }) }
     setText('')
     setAdded(undefined)
     if (!amount || !c) return setDraft(known)
-    const row = { amount, note, date, categoryId: c.id, type: c.type }
+    const row = { amount, note, date, ...(time && { time }), categoryId: c.id, type: c.type }
     const id = (await db.txs.add(row)) as number
     setAdded({ ...row, id })
   })
   return (
     <div className="quick">
       <form className="inline-form" onSubmit={onSubmit}>
-        <input aria-label="Quick add, for example chai 20" placeholder="Quick add: chai 20" autoComplete="off" enterKeyHint="done"
+        <input aria-label={t('Quick add, for example chai 20')} placeholder={t('Quick add: chai 20')} autoComplete="off" enterKeyHint="done"
           value={text} onChange={(e) => setText(e.target.value)} />
-        <button className="btn primary">Add</button>
+        <button className="btn primary">{t('Add')}</button>
       </form>
       <div className="quick-done" role="status">
         {added && categories && <>
-          <span>Added {money(added.amount)} in {categoryPath(categories, added.categoryId)}</span>
-          <button type="button" onClick={() => setEditing(true)}>Change</button>
+          <span>{t('Added {amount} in {category}', { amount: money(added.amount), category: categoryPath(categories, added.categoryId) })}</span>
+          <button type="button" onClick={() => setEditing(true)}>{t('Change')}</button>
         </>}
       </div>
       {draft && <TxSheet draft={draft} onClose={() => setDraft(undefined)} />}

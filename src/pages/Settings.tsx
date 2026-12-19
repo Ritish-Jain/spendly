@@ -2,12 +2,13 @@ import { useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, exportBackup, parseBackup, restoreBackup } from '../db'
 import { download } from '../files'
-import { amountText, newestFirst, parseAmount, today } from '../lib'
+import { amountText, money, newestFirst, parseAmount, today, fullDate } from '../lib'
 import { readCsvFile, parseCsv, type Parsed } from '../csv'
 import { planImport, undoImport, type Added, type Plan } from '../importer'
 import { ImportSheet } from '../ImportSheet'
 import { Icon } from '../icons'
 import { Segmented, useSubmit } from '../ui'
+import { prefs, t } from '../prefs'
 
 // A leading = + - @ would be run as a formula by Excel and Sheets.
 const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`
@@ -20,8 +21,8 @@ async function exportCsv() {
     return [parent?.name ?? c?.name ?? '', parent ? c!.name : '']
   }
   const rows = (await db.txs.toArray()).sort(newestFirst)
-    .map((t) => [t.date, t.type, ...names(t.categoryId).map(cell), (t.amount / 100).toFixed(2), cell(t.note)].join(','))
-  download(new File(['\ufeff' + ['Date,Type,Category,Subcategory,Amount,Note', ...rows].join('\n')], `spendly-${today()}.csv`, { type: 'text/csv' }))
+    .map((x) => [x.date, x.type, ...names(x.categoryId).map(cell), (x.amount / 100).toFixed(2), cell(x.note), x.time ?? ''].join(','))
+  download(new File(['\ufeff' + ['Date,Type,Category,Subcategory,Amount,Note,Time', ...rows].join('\n')], `spendly-${today()}.csv`, { type: 'text/csv' }))
 }
 
 export function Settings() {
@@ -29,10 +30,10 @@ export function Settings() {
   const [theme, setTheme] = useState(localStorage.getItem('theme') ?? 'auto')
   const [message, setMessage] = useState('')
 
-  const changeTheme = (t: string) => {
-    setTheme(t)
-    if (t === 'auto') { localStorage.removeItem('theme'); delete document.documentElement.dataset.theme }
-    else { localStorage.setItem('theme', t); document.documentElement.dataset.theme = t }
+  const changeTheme = (v: string) => {
+    setTheme(v)
+    if (v === 'auto') { localStorage.removeItem('theme'); delete document.documentElement.dataset.theme }
+    else { localStorage.setItem('theme', v); document.documentElement.dataset.theme = v }
   }
   const restore = async (e: ChangeEvent<HTMLInputElement>) => {
     const input = e.target
@@ -40,12 +41,12 @@ export function Settings() {
     if (!file) return
     try {
       const backup = parseBackup(await file.text())
-      if (confirm('Replace everything in the app with this backup?')) {
+      if (confirm(t('Replace everything in the app with this backup?'))) {
         await restoreBackup(backup)
-        setMessage('Backup restored.')
+        setMessage(t('Backup restored.'))
       }
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Could not restore this file.')
+      setMessage(err instanceof Error ? err.message : t('Could not restore this file.'))
     }
     input.value = ''
   }
@@ -53,27 +54,28 @@ export function Settings() {
   return (
     <>
       <header className="page-head">
-        <a className="icon-btn" href="#/" aria-label="Back to Home"><Icon name="left" /></a>
-        <h1>Settings</h1>
+        <a className="icon-btn" href="#/" aria-label={t('Back to Home')}><Icon name="left" /></a>
+        <h1>{t('Settings')}</h1>
       </header>
       {budget !== undefined && <BudgetForm initial={budget} />}
       <section className="card">
-        <h2>Appearance</h2>
-        <Segmented label="Theme" value={theme} onChange={changeTheme} options={[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]} />
+        <h2>{t('Appearance')}</h2>
+        <Segmented label={t('Theme')} value={theme} onChange={changeTheme} options={[['auto', t('Auto')], ['light', t('Light')], ['dark', t('Dark')]]} />
       </section>
       <ul className="rows">
-        <li><a className="row" href="#/categories"><span className="badge"><Icon name="shapes" /></span><span className="row-main"><b>Categories and budgets</b><small>Subcategories, icons, monthly limits</small></span><Icon name="right" /></a></li>
-        <li><a className="row" href="#/recurring"><span className="badge"><Icon name="repeat" /></span><span className="row-main"><b>Recurring</b><small>Rent, EMI, subscriptions, salary</small></span><Icon name="right" /></a></li>
+        <li><a className="row" href="#/region"><span className="badge"><Icon name="globe" /></span><span className="row-main"><b>{t('Region and language')}</b><small>{prefs.language === 'hi' ? 'हिन्दी' : 'English'} · {money(10000)} · {fullDate(today())}</small></span><Icon name="right" /></a></li>
+        <li><a className="row" href="#/categories"><span className="badge"><Icon name="shapes" /></span><span className="row-main"><b>{t('Categories and budgets')}</b><small>{t('Subcategories, icons, monthly limits')}</small></span><Icon name="right" /></a></li>
+        <li><a className="row" href="#/recurring"><span className="badge"><Icon name="repeat" /></span><span className="row-main"><b>{t('Recurring')}</b><small>{t('Rent, EMI, subscriptions, salary')}</small></span><Icon name="right" /></a></li>
       </ul>
       <ImportCard />
       <section className="card">
-        <h2>Backup</h2>
-        <p>Your data lives only on this device. Save a backup file now and then, and before changing phones.</p>
+        <h2>{t('Backup')}</h2>
+        <p>{t('Your data lives only on this device. Save a backup file now and then, and before changing phones.')}</p>
         <div className="actions">
-          <button className="btn primary" onClick={async () => download(new File([await exportBackup()], `spendly-backup-${today()}.json`, { type: 'application/json' }))}>Save backup</button>
-          <label className="btn">Restore<input type="file" accept=".json,application/json" className="visually-hidden" onChange={restore} /></label>
+          <button className="btn primary" onClick={async () => download(new File([await exportBackup()], `spendly-backup-${today()}.json`, { type: 'application/json' }))}>{t('Save backup')}</button>
+          <label className="btn">{t('Restore')}<input type="file" accept=".json,application/json" className="visually-hidden" onChange={restore} /></label>
         </div>
-        <div className="quiet-actions"><button onClick={exportCsv}>Export spends to Excel (CSV)</button></div>
+        <div className="quiet-actions"><button onClick={exportCsv}>{t('Export spends to Excel (CSV)')}</button></div>
         <p role="status">{message}</p>
       </section>
     </>
@@ -94,7 +96,7 @@ function ImportCard() {
       const parsed = parseCsv(await readCsvFile(file))
       setOpen({ parsed, plan: await planImport(parsed) })
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Could not read this file.')
+      setMessage(err instanceof Error ? err.message : t('Could not read this file.'))
     }
     input.value = ''
   }
@@ -102,23 +104,23 @@ function ImportCard() {
     const undoing = added!
     setAdded(undefined)
     await undoImport(undoing)
-    setMessage('Import undone.')
+    setMessage(t('Import undone.'))
   }
   return (
     <section className="card">
-      <h2>Import</h2>
-      <p>Add spends or udhaar from a CSV file: from Cashew, a bank statement, or your own Excel sheet. It needs a Date and an Amount column. For udhaar, also Person and Type (gave or got).</p>
+      <h2>{t('Import')}</h2>
+      <p>{t('Add spends or udhaar from a CSV file: from Cashew, a bank statement, or your own Excel sheet. It needs a Date and an Amount column. For udhaar, also Person and Type (gave or got).')}</p>
       <div className="actions">
-        <label className="btn">Choose CSV file<input type="file" className="visually-hidden" onChange={choose}
+        <label className="btn">{t('Choose CSV file')}<input type="file" className="visually-hidden" onChange={choose}
           accept=".csv,.txt,text/csv,text/plain,text/comma-separated-values,application/csv,application/vnd.ms-excel" /></label>
       </div>
       <p role="status">{message}</p>
-      {added && <div className="quiet-actions"><button onClick={undo}>Undo import</button></div>}
+      {added && <div className="quiet-actions"><button onClick={undo}>{t('Undo import')}</button></div>}
       {open && <ImportSheet {...open} onClose={() => setOpen(undefined)} onDone={(a) => {
         const n = a.txs.length + a.entries.length
         setOpen(undefined)
         setAdded(a)
-        setMessage(`${n} ${n === 1 ? 'entry' : 'entries'} added.`)
+        setMessage(n === 1 ? t('1 entry added.') : t('{n} entries added.', { n }))
       }} />}
     </section>
   )
@@ -130,21 +132,21 @@ function BudgetForm({ initial }: { initial: number }) {
   const save = async () => {
     if (!text.trim()) {
       await db.settings.delete('budget')
-      return setMessage('Budget removed')
+      return setMessage(t('Budget removed'))
     }
     const value = parseAmount(text)
-    if (!value) return setMessage('Enter an amount like 20000')
+    if (!value) return setMessage(t('Enter an amount like 20000'))
     await db.settings.put({ key: 'budget', value })
-    setMessage('Budget saved')
+    setMessage(t('Budget saved'))
   }
   const onSubmit = useSubmit(save)
   return (
     <form className="card" onSubmit={onSubmit}>
-      <h2>Monthly budget</h2>
+      <h2>{t('Monthly budget')}</h2>
       <div className="inline-form">
-        <input inputMode="decimal" aria-label="Monthly budget in rupees" placeholder="₹ 20,000" value={text}
+        <input inputMode="decimal" aria-label={t('Monthly budget')} placeholder={money(2000000)} value={text}
           onChange={(e) => { setText(e.target.value); setMessage('') }} />
-        <button className="btn primary">Save</button>
+        <button className="btn primary">{t('Save')}</button>
       </div>
       <p role="status">{message}</p>
     </form>

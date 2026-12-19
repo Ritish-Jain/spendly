@@ -1,9 +1,10 @@
 import type { Entry, TxType } from './db'
-import { isDate, today } from './lib'
+import { isDate, isTime, timeNow, today } from './lib'
+import { prefs, t as text } from './prefs'
 
 // Reads a CSV from Spendly, Cashew, a bank, or a sheet someone made by hand. Nothing here touches stored data.
 
-export interface SpendRow { date: string; type: TxType; amount: number; note: string; category: string; subcategory: string }
+export interface SpendRow { date: string; time: string; type: TxType; amount: number; note: string; category: string; subcategory: string }
 export interface UdhaarRow { date: string; type: Entry['type']; amount: number; note: string; person: string; due: string }
 export type Skip = 'no clear date' | 'no clear amount' | 'date is in the future' | 'no name' | 'type is not clear' | 'money lent or borrowed'
 export type Parsed = { skipped: Map<Skip, number[]> } & ({ kind: 'spends'; rows: SpendRow[] } | { kind: 'udhaar'; rows: UdhaarRow[] })
@@ -11,7 +12,8 @@ export type Parsed = { skipped: Map<Skip, number[]> } & ({ kind: 'spends'; rows:
 /** Column names after tidying. Earlier names win when a file has several. */
 const columns = {
   date: ['date', 'transaction date', 'txn date', 'tran date', 'date time', 'transaction date time', 'value date', 'value dt', 'posting date', 'tarikh'],
-  amount: ['amount', 'amt', 'transaction amount', 'txn amount', 'total', 'price', 'cost', 'rs', 'inr', 'rupees'],
+  time: ['time', 'transaction time', 'txn time'],
+  amount: ['amount', 'amt', 'transaction amount', 'txn amount', 'total', 'price', 'cost', 'rs', 'inr', 'rupees', 'usd', 'eur', 'gbp', 'aed'],
   out: ['debit', 'debit amount', 'debit amt', 'dr', 'dr amount', 'withdrawal', 'withdrawals', 'withdrawal amount', 'withdrawal amt', 'paid out', 'money out', 'spent', 'expense', 'expenses'],
   in: ['credit', 'credit amount', 'credit amt', 'cr', 'cr amount', 'deposit', 'deposits', 'deposit amount', 'deposit amt', 'paid in', 'money in', 'received', 'income'],
   type: ['type', 'transaction type', 'txn type', 'dr cr', 'cr dr', 'debit credit', 'credit debit', 'income expense', 'expense income'],
@@ -28,7 +30,7 @@ const notes = ['title', 'note', 'notes', 'description', 'transaction description
 /** "Withdrawal Amt. (INR)" -> "withdrawal amt" */
 function tidy(head: string) {
   const all = head.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
-  return all.replace(/( in)? (inr|rs|rupees)$/, '')
+  return all.replace(/( in)? (inr|rs|rupees|usd|eur|gbp|aed)$/, '')
 }
 
 export function splitCsv(text: string): string[][] {
@@ -58,7 +60,7 @@ export function splitCsv(text: string): string[][] {
 
 /** Signed paise; 0 for an empty cell; null when it is not a plain number. "12,50" is refused, not read as 1250. */
 export function readAmount(text: string): number | null {
-  let t = text.replace(/[\s₹]|rs\.?|inr|\/-$/gi, '').replace('−', '-')
+  let t = text.replace(/\s|\p{Sc}|rs\.?|inr|usd|eur|gbp|aed|\/-$/giu, '').replace('−', '-')
   let sign = 1
   if (/^\(.*\)$/.test(t)) { sign = -1; t = t.slice(1, -1) }
   const side = /(dr|cr)\.?$/i.exec(t)
@@ -90,10 +92,21 @@ export function readDate(text: string, monthFirst = false): string | null {
   return isDate(iso) && iso >= '2000' ? iso : null
 }
 
-/** A file is month-first only when some date can be read no other way. */
+/** The time of day in "2026-12-05 14:30:00" or "2:30 PM", or ''. Midnight usually means the file had no time. */
+export function readTime(text: string): string {
+  if (/T.*(Z|[+-]\d\d:?\d\d)$/.test(text) && !isNaN(Date.parse(text))) return timeNow(new Date(text))
+  const r = /(\d{1,2}):(\d\d)(?::\d\d(?:\.\d+)?)?\s*([ap]m)?$/i.exec(text.trim())
+  if (!r) return ''
+  const h = r[3] ? (+r[1] % 12) + (r[3].toLowerCase() === 'pm' ? 12 : 0) : +r[1]
+  const time = `${String(h).padStart(2, '0')}:${r[2]}`
+  return isTime(time) && time !== '00:00' ? time : ''
+}
+
+/** Whether 05/12 means 12 May. Decided by dates that can be read only one way, then by the chosen date style. */
 function isMonthFirst(dates: string[]) {
   const parts = dates.map((d) => /^(\d{1,2})[-/.](\d{1,2})[-/.]\d/.exec(d)).filter((r) => r !== null)
-  return parts.some((r) => +r[2] > 12) && !parts.some((r) => +r[1] > 12)
+  if (parts.some((r) => +r[1] > 12)) return false
+  return parts.some((r) => +r[2] > 12) || prefs.date.startsWith('mdy')
 }
 
 const hasWord = (text: string, list: string) => list.split(' ').some((w) => tidy(text).split(' ').includes(w))
@@ -102,8 +115,8 @@ const outWords = 'expense debit debited dr withdrawal spent paid out'
 const gaveWords = 'gave given give lent lend diya debit dr'
 const gotWords = 'got return returned received borrowed taken repaid wapas credit cr'
 
-export function parseCsv(text: string): Parsed {
-  const table = splitCsv(text.replace(/^\ufeff/, ''))
+export function parseCsv(csv: string): Parsed {
+  const table = splitCsv(csv.replace(/^\ufeff/, ''))
   // Bank files often start with account details, so look further down for the row that names the columns.
   let cols = {} as Record<keyof typeof columns, number>, noteCols: number[] = []
   const head = table.slice(0, 60).findIndex((row) => {
@@ -113,7 +126,7 @@ export function parseCsv(text: string): Parsed {
     noteCols = names.flatMap((n, i) => (notes.includes(n) ? [i] : []))
     return cols.date >= 0 && [cols.amount, cols.out, cols.in, cols.gave, cols.got].some((c) => c >= 0)
   })
-  if (head < 0) throw new Error('Could not find a Date and an Amount column. The first row should name the columns.')
+  if (head < 0) throw new Error(text('Could not find a Date and an Amount column. The first row should name the columns.'))
 
   const body = table.slice(head + 1).map((cells, i) => ({ cells, row: head + 2 + i })).filter((r) => r.cells.some(Boolean))
   const at = (cells: string[], col: number) => (cells[col] ?? '').replace(/^'(?=[=+\-@])/, '')
@@ -171,7 +184,7 @@ export function parseCsv(text: string): Parsed {
     const note = [...new Set(noteCols.map((c) => at(cells, c).replace(/\s+/g, ' ')).filter(Boolean))].join(' · ').slice(0, 120)
     for (const [left, amount] of found) {
       if (udhaar) entries.push({ date, amount, note, type: left ? 'gave' : 'got', person: at(cells, who), due: readDate(at(cells, cols.due), monthFirst) ?? '' })
-      else spends.push({ date, amount, note, type: left ? 'expense' : 'income', category: at(cells, cols.category), subcategory: at(cells, cols.subcategory) })
+      else spends.push({ date, time: readTime(at(cells, cols.time) || at(cells, cols.date)), amount, note, type: left ? 'expense' : 'income', category: at(cells, cols.category), subcategory: at(cells, cols.subcategory) })
     }
   }
   return udhaar ? { kind: 'udhaar', rows: entries, skipped } : { kind: 'spends', rows: spends, skipped }
@@ -182,7 +195,7 @@ export async function readCsvFile(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer())
   const start = String.fromCharCode(...bytes.slice(0, 4))
   if (start.startsWith('PK') || start.startsWith('\xd0\xcf') || start === '%PDF')
-    throw new Error('This is an Excel or PDF file. Open it and save it as CSV first, then import that.')
+    throw new Error(text('This is an Excel or PDF file. Open it and save it as CSV first, then import that.'))
   if (start.startsWith('\xff\xfe')) return new TextDecoder('utf-16le').decode(bytes)
   if (start.startsWith('\xfe\xff')) return new TextDecoder('utf-16be').decode(bytes)
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes) } catch { return new TextDecoder('windows-1252').decode(bytes) }

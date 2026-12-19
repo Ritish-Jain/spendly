@@ -37,6 +37,9 @@ ul { list-style: none; }
 p { text-wrap: pretty; }
 h1 { font-size: 1.75rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 h2 { font-size: 1.15rem; font-weight: 650; text-wrap: balance; }
+/* Hindi letters hang from a shared line and need more height. */
+:lang(hi) :is(h1, .big) { letter-spacing: 0; }
+:lang(hi) :is(h1, .big, .tiles > button) { line-height: 1.35; }
 small { font-size: 0.875rem; line-height: 1.35; color: var(--muted); }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
@@ -123,7 +126,7 @@ input::placeholder { color: var(--muted); }
 .field-row { display: flex; gap: 10px; }
 .field-row .grow { flex: 1; }
 .field-row > .field:not(.grow) { flex: 0 1 50%; }
-.field input[type='date'] { min-width: 0; appearance: none; -webkit-appearance: none; }
+.field input:is([type='date'], [type='time']) { min-width: 0; appearance: none; -webkit-appearance: none; }
 .amount-field { display: grid; gap: 2px; }
 .amount-field div { display: flex; align-items: center; gap: 6px; font-size: 2.2rem; border-bottom: 2px solid var(--line); }
 .amount-field div:focus-within { border-color: var(--brand); }

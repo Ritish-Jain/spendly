@@ -1,14 +1,27 @@
 import type { Entry, Tx } from './db'
+import { dialling, prefs, t, type Prefs, type Text } from './prefs'
 
 // All money is stored as whole paise so sums never pick up floating-point error.
-const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
-const inrPaise = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 })
-
-export const money = (paise: number) => (paise % 100 === 0 ? inr : inrPaise).format(paise / 100)
+// "Paise" below means hundredths of whichever currency is chosen.
+const formats = new Map<string, Intl.NumberFormat>()
+function currencyFormat(currency: string, numbers: Prefs['numbers'], digits: 0 | 2) {
+  const key = currency + numbers + digits
+  let f = formats.get(key)
+  if (!f) {
+    f = new Intl.NumberFormat(numbers === 'indian' ? 'en-IN' : 'en-US',
+      { style: 'currency', currency, currencyDisplay: 'narrowSymbol', minimumFractionDigits: digits, maximumFractionDigits: digits })
+    formats.set(key, f)
+  }
+  return f
+}
+export const money = (paise: number, numbers = prefs.numbers) =>
+  currencyFormat(prefs.currency, numbers, paise % 100 === 0 ? 0 : 2).format(paise / 100)
+export const symbol = (currency = prefs.currency) =>
+  currencyFormat(currency, 'western', 0).formatToParts(0).find((p) => p.type === 'currency')!.value
 
 /** "1,250.50" -> 125050. Returns null unless it is a positive amount with at most 2 decimals. */
 export function parseAmount(text: string): number | null {
-  const clean = text.replace(/[,\s₹]/g, '')
+  const clean = text.replace(/[,\s]|\p{Sc}/gu, '')
   const m = /^(\d{0,10})(?:\.(\d{0,2}))?$/.exec(clean)
   if (!m) return null
   const paise = Number(m[1] || 0) * 100 + Number((m[2] ?? '').padEnd(2, '0'))
@@ -21,6 +34,8 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
 /** Local calendar date, not UTC: at 1am in India the UTC date is still yesterday. */
 export const today = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+/** Local time of day, such as 14:05. */
+export const timeNow = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 export const thisMonth = () => today().slice(0, 7)
 
 export function addMonths(month: string, n: number) {
@@ -35,22 +50,41 @@ const toDate = (iso: string) => {
 /** True only for a real calendar day, so 2026-02-31 fails. */
 export const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && today(toDate(v)) === v
 
-export const monthLabel = (month: string, style: 'long' | 'short' = 'long') =>
-  toDate(month).toLocaleDateString('en-IN', style === 'long' ? { month: 'long', year: 'numeric' } : { month: 'short' })
+export const isTime = (v: unknown) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
 
-export function dayLabel(date: string) {
-  if (date === today()) return 'Today'
-  const y = new Date()
-  y.setDate(y.getDate() - 1)
-  if (date === today(y)) return 'Yesterday'
-  const sameYear = date.slice(0, 4) === today().slice(0, 4)
-  return toDate(date).toLocaleDateString('en-IN', {
-    day: 'numeric', month: 'short', ...(sameYear ? { weekday: 'short' } : { year: 'numeric' }),
-  })
+const word = (iso: string, options: Intl.DateTimeFormatOptions) => toDate(iso).toLocaleDateString(prefs.language === 'hi' ? 'hi-IN' : 'en-IN', options)
+export const monthLabel = (month: string, style: 'long' | 'name' | 'short' = 'long') =>
+  word(month, style === 'long' ? { month: 'long', year: 'numeric' } : { month: style === 'name' ? 'long' : 'short' })
+
+/** A date in the chosen style. Only the styles with a month name can leave the year out and stay clear. */
+export function formatDate(iso: string, year = true, style = prefs.date) {
+  const [y, m, d] = iso.split('-')
+  if (style === 'ymd') return iso
+  if (style === 'dmy') return `${d}/${m}/${y}`
+  if (style === 'mdy') return `${m}/${d}/${y}`
+  const month = word(iso, { month: 'short' })
+  return style === 'mdy-text' ? `${month} ${+d}${year ? `, ${y}` : ''}` : `${+d} ${month}${year ? ` ${y}` : ''}`
+}
+export const fullDate = (iso: string) => formatDate(iso)
+
+/** "14:05" as 2:05 pm or 14:05. */
+export function formatTime(time: string, clock = prefs.clock) {
+  if (clock === '24') return time
+  const h = +time.slice(0, 2)
+  return `${h % 12 || 12}${time.slice(2)} ${h < 12 ? 'am' : 'pm'}`
 }
 
-export const newestFirst = <T extends { date: string; id: number }>(a: T, b: T) =>
-  b.date.localeCompare(a.date) || b.id - a.id
+export function dayLabel(date: string) {
+  if (date === today()) return t('Today')
+  const y = new Date()
+  y.setDate(y.getDate() - 1)
+  if (date === today(y)) return t('Yesterday')
+  const sameYear = date.slice(0, 4) === today().slice(0, 4)
+  return sameYear ? `${word(date, { weekday: 'short' })}, ${formatDate(date, false)}` : formatDate(date)
+}
+
+export const newestFirst = <T extends { date: string; id: number; time?: string }>(a: T, b: T) =>
+  b.date.localeCompare(a.date) || (b.time ?? '').localeCompare(a.time ?? '') || b.id - a.id
 
 export function totals(txs: Pick<Tx, 'type' | 'amount'>[]) {
   let income = 0, expense = 0
@@ -81,7 +115,7 @@ const utc = (iso: string) => Date.parse(iso + 'T00:00Z')
 export const daysBetween = (from: string, to: string) => Math.round((utc(to) - utc(from)) / DAY)
 
 export type Every = 'week' | 'month' | 'year'
-export const everyLabel: Record<Every, string> = { week: 'Every week', month: 'Every month', year: 'Every year' }
+export const everyLabel: Record<Every, Text> = { week: 'Every week', month: 'Every month', year: 'Every year' }
 
 /** The n-th repeat, counted from the start: 31 Jan gives 28 Feb, then 31 Mar rather than drifting to 28 Mar. */
 export function occurrence(start: string, every: Every, n: number) {
@@ -115,25 +149,32 @@ export function openDue(entries: Pick<Entry, 'id' | 'type' | 'amount' | 'date' |
 
 export function dueLabel(due: string, now = today()) {
   const n = daysBetween(now, due)
-  if (n < 0) return `${-n} day${n === -1 ? '' : 's'} late`
-  if (n === 0) return 'due today'
-  if (n === 1) return 'due tomorrow'
-  return n <= 30 ? `due in ${n} days` : `due ${fullDate(due)}`
+  if (n < 0) return n === -1 ? t('1 day late') : t('{n} days late', { n: -n })
+  if (n === 0) return t('due today')
+  if (n === 1) return t('due tomorrow')
+  return n <= 30 ? t('due in {n} days', { n }) : t('due {date}', { date: fullDate(due) })
 }
-export const fullDate = (iso: string) => toDate(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 
-/** Short enough for a calendar cell: 950, 1.2k, 3.5L, 2Cr. */
+/** Short enough for a calendar cell: 950, 1.2k, 3.5L, 2Cr, or 1.2M where lakhs are not used. */
 export function shortMoney(paise: number) {
   const r = paise / 100
-  const [size, unit] = r >= 9_995_000 ? [1e7, 'Cr'] : r >= 99_950 ? [1e5, 'L'] : r >= 999.5 ? [1e3, 'k'] : [1, '']
+  const thousand = r >= 999.5 ? [1e3, 'k'] as const : [1, ''] as const
+  const [size, unit] = prefs.numbers === 'indian'
+    ? (r >= 9_995_000 ? [1e7, 'Cr'] : r >= 99_950 ? [1e5, 'L'] : thousand)
+    : (r >= 999_500_000 ? [1e9, 'B'] : r >= 999_500 ? [1e6, 'M'] : thousand)
   const n = r / size
   return `${unit && n < 9.95 ? +n.toFixed(1) : Math.round(n)}${unit}`
 }
 
 export function whatsappLink(name: string, phone: string, balance: number, due?: string) {
+  const local = dialling()
   const digits = phone.replace(/\D/g, '').replace(/^0+/, '')
-  const to = digits.length === 10 ? '91' + digits : digits
-  const when = due ? ` It ${due < today() ? 'was' : 'is'} due on ${fullDate(due)}.` : ''
-  const text = `Hi ${name}, a small reminder: ${money(balance)} is still pending from the money I gave you.${when} Thanks!`
+  // A number written with + or 00 already has its country code, and so does one too long to be local.
+  const to = /^\s*(\+|00)/.test(phone) || digits.length > local.digits ? digits : local.code + digits
+  const text = [
+    t('Hi {name}, a small reminder: {amount} is still pending from the money I gave you.', { name, amount: money(balance) }),
+    due && t(due < today() ? 'It was due on {date}.' : 'It is due on {date}.', { date: fullDate(due) }),
+    t('Thanks!'),
+  ].filter(Boolean).join(' ')
   return `https://wa.me/${to}?text=${encodeURIComponent(text)}`
 }

@@ -6,11 +6,12 @@ import { statementFiles } from '../statement'
 import { dayLabel, dueLabel, fullDate, ledger, openDue, money, whatsappLink, withRunningBalance } from '../lib'
 import { Icon } from '../icons'
 import { Empty, Segmented, Sheet, useMoneyFields, useSubmit } from '../ui'
+import { t } from '../prefs'
 
 type Direction = Entry['type']
-const directions: [Direction, string][] = [['gave', 'I gave'], ['got', 'I received']]
+const directions = (): [Direction, string][] => [['gave', t('I gave')], ['got', t('I received')]]
 
-const status = (balance: number) => (balance > 0 ? 'owes you' : balance < 0 ? 'you owe' : 'settled')
+const status = (balance: number) => t(balance > 0 ? 'owes you' : balance < 0 ? 'you owe' : 'settled')
 const tone = (balance: number) => (balance > 0 ? 'in' : balance < 0 ? 'out' : 'muted')
 
 export function People() {
@@ -30,21 +31,21 @@ export function People() {
   return (
     <>
       <header className="page-head">
-        <h1>Udhaar</h1>
-        <button className="btn small" onClick={() => setAdding(true)}>Add person</button>
+        <h1>{t('Udhaar')}</h1>
+        <button className="btn small" onClick={() => setAdding(true)}>{t('Add person')}</button>
       </header>
       {people.length ? (
         <>
           <div className="split">
-            <span><small>You will get</small><b className="in">{money(toGet)}</b></span>
-            <span><small>You owe</small><b className="out">{money(toPay)}</b></span>
+            <span><small>{t('You will get')}</small><b className="in">{money(toGet)}</b></span>
+            <span><small>{t('You owe')}</small><b className="out">{money(toPay)}</b></span>
           </div>
           <ul className="rows">
             {people.map((p) => (
               <li key={p.id}>
                 <a className="row" href={`#/udhaar/${p.id}`}>
                   <span className="badge initial" aria-hidden="true">{[...p.name][0].toUpperCase()}</span>
-                  <span className="row-main"><b>{p.name}</b><small>Gave {money(p.gave)} · Received {money(p.got)}</small>{p.due && <small className={p.due.late ? 'out' : undefined}>{dueLabel(p.due.due)}</small>}</span>
+                  <span className="row-main"><b>{p.name}</b><small>{t('Gave {gave} · Received {got}', { gave: money(p.gave), got: money(p.got) })}</small>{p.due && <small className={p.due.late ? 'out' : undefined}>{dueLabel(p.due.due)}</small>}</span>
                   <span className="row-end"><span className={`num ${tone(p.balance)}`}>{money(Math.abs(p.balance))}</span><small>{status(p.balance)}</small></span>
                 </a>
               </li>
@@ -52,9 +53,9 @@ export function People() {
           </ul>
         </>
       ) : (
-        <Empty title="Who did you lend money to?">
-          <p>Add a person, then record what you gave and what came back. The balance is worked out for you.</p>
-          <button className="btn primary" onClick={() => setAdding(true)}>Add person</button>
+        <Empty title={t('Who did you lend money to?')}>
+          <p>{t('Add a person, then record what you gave and what came back. The balance is worked out for you.')}</p>
+          <button className="btn primary" onClick={() => setAdding(true)}>{t('Add person')}</button>
         </Empty>
       )}
       {adding && <PersonSheet onClose={() => setAdding(false)} />}
@@ -89,27 +90,27 @@ function PersonSheet({ person, onClose }: { person?: Person; onClose: () => void
   }
   const onSubmit = useSubmit(save)
   const remove = async () => {
-    if (!confirm(`Delete ${person!.name} and their whole history? This cannot be undone.`)) return
+    if (!confirm(t('Delete {name} and their whole history? This cannot be undone.', { name: person!.name }))) return
     await deletePerson(person!.id)
     location.hash = '#/udhaar'
   }
 
   return (
-    <Sheet title={person ? 'Edit person' : 'Add person'} onClose={onClose}>
+    <Sheet title={t(person ? 'Edit person' : 'Add person')} onClose={onClose}>
       <form onSubmit={onSubmit}>
-        <label className="field"><span>Name</span>
+        <label className="field"><span>{t('Name')}</span>
           <input data-autofocus required pattern=".*\S.*" maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="field"><span>Phone (optional, for WhatsApp reminders)</span>
+        <label className="field"><span>{t('Phone (optional, for WhatsApp reminders)')}</span>
           <input type="tel" autoComplete="off" maxLength={20} value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
         {!person && <>
-          <Segmented label="Direction" value={type} options={directions} onChange={setType} />
+          <Segmented label={t('Direction')} value={type} options={directions()} onChange={setType} />
           {fields.amountField(false)}
-          <div className="field-row">{fields.dateField}{fields.dueField(type === 'gave' ? 'They return by' : 'You return by')}</div>
+          <div className="field-row">{fields.dateField}{fields.dueField(t(type === 'gave' ? 'They return by' : 'You return by'))}</div>
           {fields.noteField()}
         </>}
         <div className="actions">
-          {person && <button type="button" className="btn danger" onClick={remove}>Delete</button>}
-          <button className="btn primary">Save</button>
+          {person && <button type="button" className="btn danger" onClick={remove}>{t('Delete')}</button>}
+          <button className="btn primary">{t('Save')}</button>
         </div>
       </form>
     </Sheet>
@@ -135,20 +136,20 @@ function EntrySheet({ person, draft, balance, onClose }: { person: Person; draft
   }
   const onSubmit = useSubmit(save)
   const remove = async () => {
-    if (!confirm('Delete this entry?')) return
+    if (!confirm(t('Delete this entry?'))) return
     await db.entries.delete(entry!.id)
     onClose()
   }
   return (
-    <Sheet title={entry ? 'Edit entry' : person.name} onClose={onClose}>
+    <Sheet title={entry ? t('Edit entry') : person.name} onClose={onClose}>
       <form onSubmit={onSubmit}>
-        <Segmented label="Direction" value={type} options={directions} onChange={setType} />
+        <Segmented label={t('Direction')} value={type} options={directions()} onChange={setType} />
         {fields.amountField()}
-        <div className="field-row">{fields.dateField}{(lending || entry?.due) && fields.dueField(type === 'gave' ? 'They return by' : 'You return by')}</div>
+        <div className="field-row">{fields.dateField}{(lending || entry?.due) && fields.dueField(t(type === 'gave' ? 'They return by' : 'You return by'))}</div>
         {fields.noteField()}
         <div className="actions">
-          {entry && <button type="button" className="btn danger" onClick={remove}>Delete</button>}
-          <button className="btn primary">Save</button>
+          {entry && <button type="button" className="btn danger" onClick={remove}>{t('Delete')}</button>}
+          <button className="btn primary">{t('Save')}</button>
         </div>
       </form>
     </Sheet>
@@ -165,55 +166,55 @@ export function PersonPage({ id }: { id: number }) {
   }), [id])
   if (!data) return null
   const { person, entries } = data
-  if (!person) return <Empty title="This person is no longer here"><a href="#/udhaar">Back to Udhaar</a></Empty>
+  if (!person) return <Empty title={t('This person is no longer here')}><a href="#/udhaar">{t('Back to Udhaar')}</a></Empty>
 
   const { gave, got, balance } = ledger(entries)
   const due = openDue(entries)
   return (
     <>
       <header className="page-head">
-        <a className="icon-btn" href="#/udhaar" aria-label="Back to Udhaar"><Icon name="left" /></a>
+        <a className="icon-btn" href="#/udhaar" aria-label={t('Back to Udhaar')}><Icon name="left" /></a>
         <h1>{person.name}</h1>
-        <button className="btn small" onClick={() => setEditing(true)}>Edit</button>
+        <button className="btn small" onClick={() => setEditing(true)}>{t('Edit')}</button>
       </header>
 
       <section className="hero">
-        <p>{balance > 0 ? 'Still to come back' : balance < 0 ? 'You owe them' : 'All settled'}</p>
+        <p>{t(balance > 0 ? 'Still to come back' : balance < 0 ? 'You owe them' : 'All settled')}</p>
         <strong className="big">{money(Math.abs(balance))}</strong>
-        {due && <p className={due.late ? 'due late' : 'due'}>{due.late ? `${money(due.late)} is ${dueLabel(due.due)}` : `Next payment ${dueLabel(due.due)}`}</p>}
+        {due && <p className={due.late ? 'due late' : 'due'}>{t(due.late ? '{amount} is {when}' : 'Next payment {when}', { amount: money(due.late), when: dueLabel(due.due) })}</p>}
         {balance > 0 && <div className="meter" aria-hidden="true"><i style={{ width: `${(got / gave) * 100}%` }} /></div>}
         <dl className="pair-values">
-          <div><dt>You gave</dt><dd>{money(gave)}</dd></div>
-          <div><dt>You received</dt><dd>{money(got)}</dd></div>
+          <div><dt>{t('You gave')}</dt><dd>{money(gave)}</dd></div>
+          <div><dt>{t('You received')}</dt><dd>{money(got)}</dd></div>
         </dl>
       </section>
 
       <div className="actions">
-        <button className="btn" onClick={() => setDraft({ type: 'gave' })}><Icon name="gave" />I gave</button>
-        <button className="btn" onClick={() => setDraft({ type: 'got' })}><Icon name="got" />I received</button>
+        <button className="btn" onClick={() => setDraft({ type: 'gave' })}><Icon name="gave" />{t('I gave')}</button>
+        <button className="btn" onClick={() => setDraft({ type: 'got' })}><Icon name="got" />{t('I received')}</button>
       </div>
       {balance !== 0 && (
         <div className="quiet-actions">
-          <button onClick={() => setDraft({ type: balance > 0 ? 'got' : 'gave', amount: Math.abs(balance) })}>Settle full amount</button>
-          {balance > 0 && person.phone && <a href={whatsappLink(person.name, person.phone, balance, due?.due)} target="_blank" rel="noreferrer">Remind on WhatsApp</a>}
+          <button onClick={() => setDraft({ type: balance > 0 ? 'got' : 'gave', amount: Math.abs(balance) })}>{t('Settle full amount')}</button>
+          {balance > 0 && person.phone && <a href={whatsappLink(person.name, person.phone, balance, due?.due)} target="_blank" rel="noreferrer">{t('Remind on WhatsApp')}</a>}
         </div>
       )}
 
-      <div className="section-head"><h2>History</h2>{entries.length > 0 && <button className="link" onClick={() => setSharing(true)}><Icon name="share" />Share statement</button>}</div>
+      <div className="section-head"><h2>{t('History')}</h2>{entries.length > 0 && <button className="link" onClick={() => setSharing(true)}><Icon name="share" />{t('Share statement')}</button>}</div>
       {entries.length ? (
         <ul className="rows">
           {withRunningBalance(entries).map((e) => (
             <li key={e.id}>
               <button className="row" onClick={() => setDraft({ type: e.type, entry: e })}>
                 <span className={`badge ${e.type === 'got' ? 'in' : ''}`}><Icon name={e.type} /></span>
-                <span className="row-main"><b>{e.type === 'gave' ? 'You gave' : 'You received'}</b><small>{dayLabel(e.date)}{e.note && ` · ${e.note}`}</small>{e.due && <small>Return by {fullDate(e.due)}</small>}</span>
+                <span className="row-main"><b>{t(e.type === 'gave' ? 'You gave' : 'You received')}</b><small>{dayLabel(e.date)}{e.note && ` · ${e.note}`}</small>{e.due && <small>{t('Return by {date}', { date: fullDate(e.due) })}</small>}</span>
                 <span className="row-end"><span className={e.type === 'got' ? 'num in' : 'num'}>{money(e.amount)}</span>
-                  <small>{e.after < 0 ? `you owed ${money(-e.after)}` : `balance ${money(e.after)}`}</small></span>
+                  <small>{t(e.after < 0 ? 'you owed {amount}' : 'balance {amount}', { amount: money(Math.abs(e.after)) })}</small></span>
               </button>
             </li>
           ))}
         </ul>
-      ) : <Empty title="No entries yet" />}
+      ) : <Empty title={t('No entries yet')} />}
 
       {editing && <PersonSheet person={person} onClose={() => setEditing(false)} />}
       {draft && <EntrySheet person={person} draft={draft} balance={balance} onClose={() => setDraft(undefined)} />}
@@ -232,18 +233,18 @@ function StatementSheet({ person, entries, onClose }: { person: Person; entries:
       await shareOrDownload(await statementFiles(person, entries, kind))
       onClose()
     } catch {
-      setError('Could not make the statement. Please try again.')
+      setError(t('Could not make the statement. Please try again.'))
       setBusy(false)
     }
   }
   return (
-    <Sheet title="Share statement" onClose={onClose}>
+    <Sheet title={t('Share statement')} onClose={onClose}>
       <div className="sheet-stack">
-        <p>Every entry with {person.name}, with notes and the balance. {person.name} will be able to read the notes.</p>
+        <p>{t('Every entry with {name}, with notes and the balance. {name} will be able to read the notes.', { name: person.name })}</p>
         {error && <em role="alert">{error}</em>}
         <div className="actions">
           <button className="btn primary" disabled={busy} onClick={() => share('pdf')}>PDF</button>
-          <button className="btn" disabled={busy} onClick={() => share('image')}>Image</button>
+          <button className="btn" disabled={busy} onClick={() => share('image')}>{t('Image')}</button>
         </div>
       </div>
     </Sheet>

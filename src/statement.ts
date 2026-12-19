@@ -1,5 +1,6 @@
 import type { Entry, Person } from './db'
 import { fullDate, ledger, money, openDue, today, withRunningBalance } from './lib'
+import { t } from './prefs'
 
 // A4 at 150 dpi. Pages are drawn on a canvas so ₹, Hindi names and emoji come out as they look on screen.
 const W = 1240, H = 1754, M = 90, ROW = 58
@@ -35,26 +36,26 @@ export function drawStatement(person: Person, entries: Entry[], trim: boolean): 
     }
     c.fillStyle = '#fff'
     c.fillRect(0, 0, W, canvas.height)
-    text('Account statement', M, 110, font(26, 600), '#5a655b')
+    text(t('Account statement'), M, 110, font(26, 600), '#5a655b')
     text(person.name, M, 165, font(46, 700), undefined, 'left', W - 2 * M - 260)
     text(fullDate(today()), W - M, 110, font(26), '#5a655b', 'right')
     if (!p) {
       c.fillStyle = '#14532d'
       c.beginPath(); c.roundRect(M, 215, W - 2 * M, 270, 28); c.fill()
-      const head = balance > 0 ? `${person.name} has to pay` : balance < 0 ? `To be paid to ${person.name}` : 'All settled'
+      const head = t(balance > 0 ? '{name} has to pay' : balance < 0 ? 'To be paid to {name}' : 'All settled', { name: person.name })
       text(head, M + 40, 270, font(28), '#d3e6d8', 'left', W - 2 * M - 80)
       text(money(Math.abs(balance)), M + 40, 345, font(64, 700), '#fff', 'left', W - 2 * M - 80)
-      if (due) text(`Due ${fullDate(due.due)}`, W - M - 40, 270, font(28, 600), '#fff', 'right')
-      text(`Given ${money(gave)}`, M + 40, 435, font(30, 600), '#fff', 'left', 460)
-      text(`Received ${money(got)}`, W / 2 + 10, 435, font(30, 600), '#fff', 'left', 460)
+      if (due) text(t('Due {date}', { date: fullDate(due.due) }), W - M - 40, 270, font(28, 600), '#fff', 'right')
+      text(t('Given {amount}', { amount: money(gave) }), M + 40, 435, font(30, 600), '#fff', 'left', 460)
+      text(t('Received {amount}', { amount: money(got) }), W / 2 + 10, 435, font(30, 600), '#fff', 'left', 460)
     }
     const cols = { gave: 760, got: 955, balance: W - M }
     const label = font(24, 600)
-    text('Date', M, top, label, '#5a655b')
-    text('Note', M + 200, top, label, '#5a655b')
-    text('Given', cols.gave, top, label, '#5a655b', 'right')
-    text('Received', cols.got, top, label, '#5a655b', 'right')
-    text('Balance', cols.balance, top, label, '#5a655b', 'right')
+    text(t('Date'), M, top, label, '#5a655b')
+    text(t('Note'), M + 200, top, label, '#5a655b')
+    text(t('Given'), cols.gave, top, label, '#5a655b', 'right')
+    text(t('Received'), cols.got, top, label, '#5a655b', 'right')
+    text(t('Balance'), cols.balance, top, label, '#5a655b', 'right')
     list.forEach((e, i) => {
       const y = top + ROW * (i + 1)
       c.fillStyle = '#e3e8e0'
@@ -64,8 +65,8 @@ export function drawStatement(person: Person, entries: Entry[], trim: boolean): 
       text(money(e.amount), e.type === 'gave' ? cols.gave : cols.got, y, font(25, 600), undefined, 'right', 180)
       text(money(e.after), cols.balance, y, font(25, 600), undefined, 'right', 185)
     })
-    text('Made with Spendly', M, canvas.height - 45, font(22), '#5a655b')
-    text(`Page ${p + 1} of ${pages.length}`, W - M, canvas.height - 45, font(22), '#5a655b', 'right')
+    text(t('Made with Spendly'), M, canvas.height - 45, font(22), '#5a655b')
+    text(t('Page {n} of {total}', { n: p + 1, total: pages.length }), W - M, canvas.height - 45, font(22), '#5a655b', 'right')
     return canvas
   })
 }

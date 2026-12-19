@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { Category } from './db'
-import { parseCsv, readAmount, readDate, splitCsv } from './csv'
-import { addMonths, daysBetween, dueLabel, isDate, ledger, money, occurrence, openDue, parseAmount, shortMoney, today, whatsappLink, withRunningBalance } from './lib'
+import { parseCsv, readAmount, readDate, readTime, splitCsv } from './csv'
+import { hi } from './hi'
+import { currencies, regionDefaults, regions, setPrefs, t } from './prefs'
+import { addMonths, daysBetween, dueLabel, dayLabel, formatDate, formatTime, isDate, ledger, money, occurrence, openDue, parseAmount, shortMoney, symbol, today, whatsappLink, withRunningBalance } from './lib'
 import { guessCategory, parseQuick } from './quick'
 
 describe('parseAmount', () => {
@@ -146,8 +148,8 @@ Bank,-250.5,INR,Lunch,with team,2026-01-05 13:20:00.000,false,null,Dining,Office
 Bank,50000.0,INR,Pay,,2026-01-01 09:00:00.000,true,null,Income,,,,,,
 Bank,-900.0,INR,Rahul,,2026-01-02 09:00:00.000,false,TransactionSpecialType.credit,Dining,,,,,,`)
     expect(p.rows).toEqual([
-      { date: '2026-01-05', type: 'expense', amount: 25050, note: 'Lunch · with team', category: 'Dining', subcategory: 'Office' },
-      { date: '2026-01-01', type: 'income', amount: 5000000, note: 'Pay', category: 'Income', subcategory: '' },
+      { date: '2026-01-05', type: 'expense', amount: 25050, note: 'Lunch · with team', time: '13:20', category: 'Dining', subcategory: 'Office' },
+      { date: '2026-01-01', type: 'income', amount: 5000000, note: 'Pay', time: '09:00', category: 'Income', subcategory: '' },
     ])
     expect([...p.skipped]).toEqual([['money lent or borrowed', [4]]])
   })
@@ -182,4 +184,59 @@ Txn Date,Value Date,Narration,Withdrawal Amt.,Deposit Amt.,Closing Balance
     expect(() => parseCsv('a,b\n1,2')).toThrow('Date and an Amount')
     expect(() => parseCsv('')).toThrow('Date and an Amount')
   })
+})
+
+describe('region and language', () => {
+  afterEach(() => setPrefs({ ...regionDefaults('IN'), language: 'en' }))
+
+  it('formats money, dates and times the way each country does', () => {
+    setPrefs(regionDefaults('US'))
+    expect([money(12345650), money(100), formatDate('2026-12-05'), formatTime('14:05'), shortMoney(123456700)]).toEqual(['$123,456.50', '$1', 'Dec 5, 2026', '2:05 pm', '1.2M'])
+    setPrefs(regionDefaults('GB'))
+    expect([money(100000), formatDate('2026-12-05'), formatTime('14:05')]).toEqual(['£1,000', '5 Dec 2026', '14:05'])
+    setPrefs({ ...regionDefaults('IN'), date: 'dmy' })
+    expect([money(12345600), formatDate('2026-12-05'), dayLabel('2020-01-02'), symbol()]).toEqual(['₹1,23,456', '05/12/2026', '02/01/2020', '₹'])
+    expect([formatTime('00:30'), formatTime('12:00')]).toEqual(['12:30 am', '12:00 pm'])
+  })
+  it('has every listed country and currency working', () => {
+    for (const r of regions) { setPrefs(regionDefaults(r)); expect(money(123456)).toMatch(/1,234\.56/) }
+    for (const c of currencies) expect(symbol(c)).toBeTruthy()
+  })
+  it('ignores settings it does not know', () => {
+    setPrefs({ currency: 'XXX', region: 'ZZ', date: 'nope' as any })
+    expect(money(100)).toBe('₹1')
+  })
+  it('uses the chosen country code for WhatsApp', () => {
+    setPrefs(regionDefaults('AE'))
+    const to = (phone: string) => whatsappLink('A', phone, 100).match(/me\/(\d+)/)![1]
+    expect(to('050 123 4567')).toBe('971501234567')
+    expect(to('+91 98765 43210')).toBe('919876543210')
+    expect(to('919876543210')).toBe('919876543210')
+  })
+  it('keeps the same gaps in every Hindi text', () => {
+    const gaps = (s: string) => [...new Set(s.match(/\{\w+\}/g))].sort()
+    for (const [en, text] of Object.entries(hi)) expect(gaps(text), en).toEqual(gaps(en))
+  })
+  it('speaks Hindi', () => {
+    setPrefs({ language: 'hi' })
+    expect(t('Spent in {month}', { month: 'x' })).toBe('x में खर्च')
+    expect(dueLabel(today())).toBe('आज की तारीख है')
+  })
+  it('reads month-first files when that is the chosen style', () => {
+    setPrefs(regionDefaults('US'))
+    expect(parseCsv('Date,Amount\n01/02/2026,5').rows[0].date).toBe('2026-01-02')
+  })
+})
+
+it('reads the time from a CSV cell', () => {
+  expect(['2026-12-05 14:30:00.000', '2:30 PM', '12:15 am', '9:05', '2026-12-05 00:00:00', '05/12/2026', '25:00'].map(readTime)).toEqual(['14:30', '14:30', '00:15', '09:05', '', '', ''])
+})
+
+it('quick entry understands Hindi', () => {
+  expect(parseQuick('कल चाय 20')).toMatchObject({ amount: 2000, note: 'चाय', time: undefined })
+  expect(parseQuick('पेट्रोल ₹500').amount).toBe(50000)
+  const cats = [{ id: 1, name: 'Food', parentId: 0 }, { id: 2, name: 'Groceries', parentId: 0 }, { id: 3, name: 'Milk', parentId: 2 }] as Category[]
+  expect(guessCategory('चाय', cats, [])?.id).toBe(1)
+  // The same word typed with one combined letter or two.
+  for (const form of ['NFC', 'NFD']) expect(guessCategory('सब्ज़ी'.normalize(form), cats, [])?.id).toBe(2)
 })
