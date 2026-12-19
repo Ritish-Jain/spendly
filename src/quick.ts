@@ -1,5 +1,5 @@
 import type { Category, Tx } from './db'
-import { parseAmount, timeNow, today } from './lib'
+import { parseAmount, timeNow, today, yesterday } from './lib'
 import { categoryName } from './prefs'
 
 // NFC, because the same Hindi letter can be typed as one character or two.
@@ -67,9 +67,7 @@ export function parseQuick(text: string) {
   const day = parts.findIndex((p) => /^(kal|yesterday|कल)$/i.test(p))
   if (day >= 0) {
     parts.splice(day, 1)
-    const y = new Date()
-    y.setDate(y.getDate() - 1)
-    date = today(y)
+    date = yesterday()
   }
   const note = parts.filter((p) => !/^(\p{Sc}|rs\.?|रु\.?|रुपये)$/iu.test(p)).join(' ').slice(0, 120)
   return { amount, note, date, time: day < 0 ? timeNow() : undefined }

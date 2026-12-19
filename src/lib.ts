@@ -34,6 +34,10 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
 /** Local calendar date, not UTC: at 1am in India the UTC date is still yesterday. */
 export const today = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+export const yesterday = () => {
+  const d = new Date()
+  return today(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1))
+}
 /** Local time of day, such as 14:05. */
 export const timeNow = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 export const thisMonth = () => today().slice(0, 7)
@@ -76,9 +80,7 @@ export function formatTime(time: string, clock = prefs.clock) {
 
 export function dayLabel(date: string) {
   if (date === today()) return t('Today')
-  const y = new Date()
-  y.setDate(y.getDate() - 1)
-  if (date === today(y)) return t('Yesterday')
+  if (date === yesterday()) return t('Yesterday')
   const sameYear = date.slice(0, 4) === today().slice(0, 4)
   return sameYear ? `${word(date, { weekday: 'short' })}, ${formatDate(date, false)}` : formatDate(date)
 }
@@ -90,6 +92,15 @@ export function totals(txs: Pick<Tx, 'type' | 'amount'>[]) {
   let income = 0, expense = 0
   for (const t of txs) t.type === 'income' ? (income += t.amount) : (expense += t.amount)
   return { income, expense }
+}
+
+/** Money spent by the end of each day of a month; the current month stops at today. */
+export function runningSpend(txs: Pick<Tx, 'type' | 'amount' | 'date'>[], month: string) {
+  const [y, m] = month.split('-').map(Number)
+  const days = Array<number>(month === thisMonth() ? new Date().getDate() : new Date(y, m, 0).getDate()).fill(0)
+  for (const x of txs) if (x.type === 'expense' && x.date.startsWith(month)) days[+x.date.slice(8) - 1] += x.amount
+  let sum = 0
+  return days.map((d) => (sum += d))
 }
 
 /** balance > 0: they owe you. balance < 0: you owe them. */

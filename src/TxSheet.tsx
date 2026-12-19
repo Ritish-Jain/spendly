@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Category, type Tx, type TxType } from './db'
-import { dayLabel, everyLabel, formatTime, money, occurrence, today, totals, type Every } from './lib'
+import { db, runRecurring, type Category, type Tx, type TxType } from './db'
+import { dayLabel, everyLabel, formatTime, money, totals, type Every } from './lib'
 import { categoryName, t } from './prefs'
 import { CategoryBadge, Glyph } from './icons'
 import { guessCategory } from './quick'
@@ -77,15 +77,14 @@ export function TxSheet({ tx, draft, onClose }: { tx?: Tx; draft?: Partial<Tx>; 
     // An entry saved without a time has no time at all, rather than an empty one.
     const row = { ...money, time: fields.time || undefined, type, categoryId }
     if (tx) await db.txs.update(tx.id, row)
-    else await db.transaction('rw', db.txs, db.recurring, async () => {
-      if (!every) return void (await db.txs.add(row))
+    else if (!every) await db.txs.add(row)
+    else {
       const { date, time: _, ...rule } = row
-      // Catch up straight away when the first date is in the past.
-      const id = (await db.recurring.add({ ...rule, every, start: date, done: 0 })) as number
-      let done = 0
-      for (let d; (d = occurrence(date, every, done)) <= today(); done++) await db.txs.add({ ...rule, date: d, recurringId: id })
-      await db.recurring.update(id, { done })
-    })
+      await db.transaction('rw', db.txs, db.recurring, async () => {
+        await db.recurring.add({ ...rule, every, start: date, done: 0 })
+        await runRecurring()
+      })
+    }
     onClose()
     return true
   }

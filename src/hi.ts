@@ -31,6 +31,9 @@ export const hi = {
   'under 1%': '1% से कम', 'Saved': 'बचत', 'Spent extra': 'ज़्यादा खर्च', 'Last six months. Choose a month to see its amounts.': 'पिछले छह महीने। किसी महीने का हिसाब देखने के लिए उसे चुनें।',
   'Show as table': 'तालिका में देखें', 'Month': 'महीना', 'Where your money went': 'पैसा कहाँ गया', 'No spends in this month': 'इस महीने कोई खर्च नहीं',
 
+  'Spending day by day': 'दिन-ब-दिन खर्च', 'Average a day': 'रोज़ का औसत', 'Day': 'दिन', '{amount} more than {month}': '{month} से {amount} ज़्यादा', '{amount} less than {month}': '{month} से {amount} कम',
+  'Where your money came from': 'पैसा कहाँ से आया', 'All others': 'बाकी सब', 'Press a category to see its last six months.': 'पिछले छह महीने देखने के लिए कैटेगरी दबाएँ।',
+
   // Recurring
   'Back to Spends': 'खर्च पर वापस', 'next {date}': 'अगली {date}', 'Rent, EMI, Netflix, salary': 'किराया, EMI, Netflix, सैलरी',
   'Add it one time. After the date comes, Spendly adds it by itself when you open the app.': 'एक बार जोड़ें। तारीख आने के बाद ऐप खोलते ही Spendly इसे खुद लिख देगा।',
@@ -68,6 +71,8 @@ export const hi = {
   'This sets the currency, date and time below, and the phone code for WhatsApp.': 'इससे नीचे की करेंसी, तारीख और समय, और WhatsApp का फ़ोन कोड तय होता है।',
   'Currency': 'करेंसी', 'Only the sign changes. Your amounts stay the same.': 'सिर्फ़ चिह्न बदलता है। आपकी रकम बदली नहीं जाती।', 'Number style': 'संख्या',
   'Backup': 'बैकअप', 'Your data is saved only on this device. Save a backup often, and always before you change your phone.': 'आपका हिसाब सिर्फ़ इसी डिवाइस पर है। बीच-बीच में, और फ़ोन बदलने से पहले, बैकअप फ़ाइल सेव करें।',
+  'On iPhone, your data can get deleted if you do not open Spendly for 7 days. To stop this, save a backup, add Spendly to your Home Screen, open it from there and load the backup.':
+    'iPhone पर 7 दिन Spendly न खोलने से आपका हिसाब हट सकता है। इससे बचने के लिए बैकअप सेव करें, Spendly को होम स्क्रीन पर जोड़ें, उसे वहाँ से खोलें और बैकअप लगाएँ।',
   'Save backup': 'बैकअप सेव करें', 'Load backup': 'बैकअप लगाएँ', 'Download spends for Excel (CSV)': 'खर्च Excel में निकालें (CSV)', 'Load this backup? Everything in the app now will be removed.': 'यह बैकअप लगाएँ? ऐप में अभी जो है, सब हट जाएगा।',
   'Backup loaded.': 'बैकअप लग गया।', 'Could not load this file.': 'यह फ़ाइल वापस नहीं लाई जा सकी।', 'This is not a Spendly backup file.': 'यह Spendly की बैकअप फ़ाइल नहीं है।',
 

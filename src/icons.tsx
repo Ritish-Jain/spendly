@@ -40,9 +40,11 @@ export function Glyph({ emoji }: { emoji: string }) {
   return Drawn ? <Drawn className="icon" aria-hidden="true" /> : <span aria-hidden="true">{emoji}</span>
 }
 
+/** 137.5 degrees apart keeps neighbouring categories clearly different in hue. */
+export const hue = (category?: Pick<Category, 'id' | 'parentId'>) =>
+  ({ '--hue': ((category?.parentId || category?.id || 0) * 137.5) % 360 }) as CSSProperties
+
 /** A tile in the main category's own tint, so a category and its subcategories read as one family. */
 export function CategoryBadge({ category }: { category?: Pick<Category, 'id' | 'parentId' | 'emoji'> }) {
-  // 137.5 degrees apart keeps neighbouring categories clearly different in hue.
-  const hue = ((category?.parentId || category?.id || 0) * 137.5) % 360
-  return <span className="badge tinted" style={{ '--hue': hue } as CSSProperties}><Glyph emoji={category?.emoji ?? '🏷️'} /></span>
+  return <span className="badge tinted" style={hue(category)}><Glyph emoji={category?.emoji ?? '🏷️'} /></span>
 }

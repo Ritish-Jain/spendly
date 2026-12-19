@@ -532,6 +532,9 @@ for (const scheme of ['light', 'dark'])
         await go(p, h)
         await run(h)
       }
+      await go(p, '#/stats')
+      await p.locator('.bars button').first().click()
+      await run('stats category')
       await openAdd(p)
       await save(p)
       await run('sheet')
@@ -1043,7 +1046,7 @@ check(
 
     const bad: string[] = []
     // Names, file formats and the column names a CSV must have stay in English.
-    const keep = /Spendly|EMI|Netflix|WhatsApp|CSV|Excel|Cashew|PDF|English|Person|Type|Date|Amount|gave|got|INR|\b(am|pm|k|L)\b/g
+    const keep = /Spendly|iPhone|EMI|Netflix|WhatsApp|CSV|Excel|Cashew|PDF|English|Person|Type|Date|Amount|gave|got|INR|\b(am|pm|k|L)\b/g
     const look = async (where: string) => {
       const found = await p.evaluate(() => {
         const out: string[] = []
@@ -1099,6 +1102,73 @@ check(
   },
   { viewport: { width: 320, height: 640 } },
 )
+
+check('graphs: days against last month, pie, six months of a category, income', async (p) => {
+  const d = new Date()
+  const on = (back: number, day: number) => iso(new Date(d.getFullYear(), d.getMonth() - back, day))
+  const tx = (categoryId: number, amount: number, date: string, type = 'expense') => ({ type, amount, categoryId, date, note: '' })
+  // Last month: 300 on day 1 and 400 on day 20. The month before: seven categories, so the pie needs a rest slice.
+  await seed(p, {
+    txs: [tx(1, 30000, on(1, 1)), tx(3, 40000, on(1, 20)), tx(11, 900000, on(1, 2), 'income'), ...[1, 2, 3, 4, 5, 6, 7].map((c) => tx(c, c * 10000, on(2, 3)))],
+  })
+  await p.reload()
+  await has(p, 'Spending day by day')
+  await go(p, '#/stats')
+  await p.getByLabel('Previous month').click()
+  await has(p, '₹2,100 less than')
+  const day = p.getByRole('slider')
+  await day.focus()
+  await p.keyboard.press('Home')
+  await has(p, '₹300 more than')
+  assert.match(await day.getAttribute('aria-valuetext'), /₹300$/)
+  await p.locator('.plot').scrollIntoViewIfNeeded()
+  const box = await p.locator('.plot').boundingBox()
+  await p.mouse.click(box.x + box.width - 2, box.y + 60)
+  await has(p, '₹2,100 less than')
+  await p.locator('.bars button', { hasText: 'Food' }).click()
+  await has(p, 'Food ₹300 43%')
+  assert.deepEqual((await p.locator('.trend li').allInnerTexts()).map((x) => x.split(/\s/)[0]), ['0', '0', '0', '100', '300', '0'])
+  await p.getByLabel('Previous month').click()
+  assert.equal(await p.locator('.donut svg > g').count(), 6)
+  await p.locator('.donut .rest circle').dispatchEvent('click')
+  await has(p, 'All others ₹300 11%')
+  await p.getByLabel('Next month').click()
+  await p.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Income' }).click()
+  await has(p, 'Where your money came from')
+  await has(p, 'Salary100% ₹9,000')
+})
+check('works on phones without Map.groupBy', async (p) => {
+  await addTx(p, '100', 'Food')
+  await addPerson(p, 'Old Phone', '50')
+  await p.addInitScript(() => { delete (Map as any).groupBy })
+  await p.reload()
+  for (const [h, t] of [['#/', 'You will get ₹50'], ['#/udhaar', 'Old Phone'], ['#/transactions', 'Today'], ['#/stats', 'Food']]) {
+    await go(p, h)
+    await has(p, t)
+  }
+})
+check('a person with a due date or note but no amount is not saved quietly', async (p) => {
+  await go(p, '#/udhaar')
+  await p.getByRole('button', { name: 'Add person' }).first().click()
+  await D(p).getByLabel('Name').fill('Meena')
+  await D(p).getByLabel('They return by').fill('2099-01-05')
+  await save(p)
+  await has(p, 'Write an amount')
+  await D(p).getByLabel('They return by').fill('')
+  await save(p)
+  await closed(p)
+  await has(p, 'Meena')
+})
+check('iPhone browsers are told to add the app to the Home Screen', async (p) => {
+  const warning = 'if you do not open Spendly for 7 days'
+  for (const [standalone, shown] of [[false, true], [true, false]]) {
+    await p.addInitScript((v) => Object.defineProperty(navigator, 'standalone', { value: v, configurable: true }), standalone)
+    await p.goto('/#/settings')
+    await p.reload()
+    await has(p, 'Save backup')
+    assert.equal((await text(p)).includes(warning), shown)
+  }
+})
 
 test('works offline after the first visit', async ({ browser, browserName }) => {
   test.skip(browserName !== 'chromium', 'Playwright can only switch service workers offline in Chromium')

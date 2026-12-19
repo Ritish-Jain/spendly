@@ -63,9 +63,9 @@ export function useMoneyFields(initial?: MoneyValues, { optionalAmount = false, 
   return {
     note,
     time,
-    /** null when invalid (and shows why). An optional, empty amount reads as 0. */
+    /** null when invalid (and shows why). An optional amount may be empty, read as 0, unless a note or due date would be lost. */
     read() {
-      if (optionalAmount && !amount.trim()) return { amount: 0, date, note: note.trim(), due }
+      if (optionalAmount && !amount.trim() && !note.trim() && !due) return { amount: 0, date, note: note.trim(), due }
       const paise = parseAmount(amount)
       if (!paise) { setError(t('Write an amount, like 250 or 99.50')); return null }
       return { amount: paise, date, note: note.trim(), due }

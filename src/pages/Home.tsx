@@ -1,24 +1,26 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Tx } from '../db'
-import { dueLabel, ledger, money, monthLabel, newestFirst, openDue, thisMonth, today, daysBetween, totals } from '../lib'
+import { addMonths, dueLabel, ledger, money, monthLabel, newestFirst, openDue, thisMonth, today, daysBetween, totals } from '../lib'
 import { guessCategory, parseQuick } from '../quick'
 import { categoryName, t } from '../prefs'
 import { categoryPath, noteHistory, TxList, TxSheet, useCategories } from '../TxSheet'
 import { CategoryBadge, Icon } from '../icons'
+import { SpendLine } from '../SpendLine'
 import { Empty, useSubmit } from '../ui'
 
 export function Home() {
   const month = thisMonth()
   const categories = useCategories()
   const data = useLiveQuery(async () => {
-    const [txs, recent, entries, people, budget] = await Promise.all([
-      db.txs.where('date').startsWith(month).toArray(),
+    const [both, recent, entries, people, budget] = await Promise.all([
+      db.txs.where('date').between(addMonths(month, -1), month + '\uffff').toArray(),
       db.txs.orderBy('date').reverse().limit(50).toArray(),
       db.entries.toArray(),
       db.people.toArray(),
       db.settings.get('budget'),
     ])
+    const txs = both.filter((x) => x.date.startsWith(month))
     const byPerson = Map.groupBy(entries, (e) => e.personId)
     let toGet = 0, toPay = 0
     const dues = []
@@ -30,10 +32,10 @@ export function Home() {
       if (due && daysBetween(today(), due.due) <= 7) dues.push({ ...p, ...due, balance })
     }
     dues.sort((a, b) => a.due.localeCompare(b.due))
-    return { txs, ...totals(txs), recent: recent.sort(newestFirst).slice(0, 6), toGet, toPay, dues, budget: budget?.value ?? 0 }
+    return { both, txs, ...totals(txs), recent: recent.sort(newestFirst).slice(0, 6), toGet, toPay, dues, budget: budget?.value ?? 0 }
   }, [month])
   if (!data || !categories) return null
-  const { txs, income, expense, recent, toGet, toPay, dues, budget } = data
+  const { both, txs, income, expense, recent, toGet, toPay, dues, budget } = data
   const left = budget - expense
   const spent = (id: number) => txs.reduce((sum, x) => {
     const c = categories.get(x.categoryId)
@@ -98,6 +100,8 @@ export function Home() {
           ))}
         </ul>
       </>}
+
+      <SpendLine txs={both} month={month} />
 
       <div className="section-head"><h2>{t('Recent')}</h2>{recent.length > 0 && <a href="#/transactions">{t('See all')}</a>}</div>
       {recent.length ? <TxList txs={recent} categories={categories} />

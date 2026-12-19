@@ -71,6 +71,8 @@ export function Settings() {
       <section className="card">
         <h2>{t('Backup')}</h2>
         <p>{t('Your data is saved only on this device. Save a backup often, and always before you change your phone.')}</p>
+        {/* Only iOS browsers have `standalone`; it is false until the app is opened from the Home Screen. */}
+        {'standalone' in navigator && !navigator.standalone && <p>{t('On iPhone, your data can get deleted if you do not open Spendly for 7 days. To stop this, save a backup, add Spendly to your Home Screen, open it from there and load the backup.')}</p>}
         <div className="actions">
           <button className="btn primary" onClick={async () => download(new File([await exportBackup()], `spendly-backup-${today()}.json`, { type: 'application/json' }))}>{t('Save backup')}</button>
           <label className="btn">{t('Load backup')}<input type="file" accept=".json,application/json" className="visually-hidden" onChange={restore} /></label>
