@@ -4,7 +4,8 @@ import { db, deletePerson, type Entry, type Person } from '../db'
 import { shareOrDownload } from '../files'
 import { statementFiles } from '../statement'
 import { dayLabel, dueLabel, fullDate, ledger, openDue, money, whatsappLink, withRunningBalance } from '../lib'
-import { Empty, Icon, Segmented, Sheet, useMoneyFields, useSubmit } from '../ui'
+import { Icon } from '../icons'
+import { Empty, Segmented, Sheet, useMoneyFields, useSubmit } from '../ui'
 
 type Direction = Entry['type']
 const directions: [Direction, string][] = [['gave', 'I gave'], ['got', 'I received']]
@@ -188,8 +189,8 @@ export function PersonPage({ id }: { id: number }) {
       </section>
 
       <div className="actions">
-        <button className="btn" onClick={() => setDraft({ type: 'gave' })}>I gave</button>
-        <button className="btn" onClick={() => setDraft({ type: 'got' })}>I received</button>
+        <button className="btn" onClick={() => setDraft({ type: 'gave' })}><Icon name="gave" />I gave</button>
+        <button className="btn" onClick={() => setDraft({ type: 'got' })}><Icon name="got" />I received</button>
       </div>
       {balance !== 0 && (
         <div className="quiet-actions">
@@ -198,12 +199,13 @@ export function PersonPage({ id }: { id: number }) {
         </div>
       )}
 
-      <div className="section-head"><h2>History</h2>{entries.length > 0 && <button className="link" onClick={() => setSharing(true)}>Share statement</button>}</div>
+      <div className="section-head"><h2>History</h2>{entries.length > 0 && <button className="link" onClick={() => setSharing(true)}><Icon name="share" />Share statement</button>}</div>
       {entries.length ? (
         <ul className="rows">
           {withRunningBalance(entries).map((e) => (
             <li key={e.id}>
               <button className="row" onClick={() => setDraft({ type: e.type, entry: e })}>
+                <span className={`badge ${e.type === 'got' ? 'in' : ''}`}><Icon name={e.type} /></span>
                 <span className="row-main"><b>{e.type === 'gave' ? 'You gave' : 'You received'}</b><small>{dayLabel(e.date)}{e.note && ` · ${e.note}`}</small>{e.due && <small>Return by {fullDate(e.due)}</small>}</span>
                 <span className="row-end"><span className={e.type === 'got' ? 'num in' : 'num'}>{money(e.amount)}</span>
                   <small>{e.after < 0 ? `you owed ${money(-e.after)}` : `balance ${money(e.after)}`}</small></span>

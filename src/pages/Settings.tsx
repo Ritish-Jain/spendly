@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, exportBackup, parseBackup, restoreBackup } from '../db'
 import { download } from '../files'
 import { amountText, newestFirst, parseAmount, today } from '../lib'
-import { Icon, Segmented, useSubmit } from '../ui'
+import { Icon } from '../icons'
+import { Segmented, useSubmit } from '../ui'
 
 // A leading = + - @ would be run as a formula by Excel and Sheets.
 const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`
@@ -58,8 +59,8 @@ export function Settings() {
         <Segmented label="Theme" value={theme} onChange={changeTheme} options={[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]} />
       </section>
       <ul className="rows">
-        <li><a className="row" href="#/categories"><span className="row-main"><b>Categories and budgets</b><small>Subcategories, emoji, monthly limits</small></span><Icon name="right" /></a></li>
-        <li><a className="row" href="#/recurring"><span className="row-main"><b>Recurring</b><small>Rent, EMI, subscriptions, salary</small></span><Icon name="right" /></a></li>
+        <li><a className="row" href="#/categories"><span className="badge"><Icon name="shapes" /></span><span className="row-main"><b>Categories and budgets</b><small>Subcategories, icons, monthly limits</small></span><Icon name="right" /></a></li>
+        <li><a className="row" href="#/recurring"><span className="badge"><Icon name="repeat" /></span><span className="row-main"><b>Recurring</b><small>Rent, EMI, subscriptions, salary</small></span><Icon name="right" /></a></li>
       </ul>
       <section className="card">
         <h2>Backup</h2>

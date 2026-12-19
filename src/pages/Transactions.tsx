@@ -45,7 +45,7 @@ export function Transactions() {
         <>
           <p className="summary">Spent <b>{money(sum.expense)}</b> · Income <b>{money(sum.income)}</b></p>
           <h2 className="visually-hidden">Transactions</h2>
-          <TxList txs={shown} categories={categories} />
+          <TxList byDay txs={shown} categories={categories} />
         </>
       ) : <Empty title={q ? `Nothing matches “${query.trim()}”` : calendar ? `Nothing for ${dayName}` : 'Nothing in this month'} />)}
       {calendar && <button className="btn" onClick={() => setAdding(true)}>Add for {dayName}</button>}

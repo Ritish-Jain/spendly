@@ -4,7 +4,8 @@ import { db, type Tx } from '../db'
 import { dueLabel, ledger, money, monthLabel, newestFirst, openDue, thisMonth, today, daysBetween, totals } from '../lib'
 import { guessCategory, parseQuick } from '../quick'
 import { categoryPath, noteHistory, TxList, TxSheet, useCategories } from '../TxSheet'
-import { Empty, Icon, useSubmit } from '../ui'
+import { CategoryBadge, Icon } from '../icons'
+import { Empty, useSubmit } from '../ui'
 
 export function Home() {
   const month = thisMonth()
@@ -86,7 +87,8 @@ export function Home() {
         <ul className="card budgets">
           {budgets.map((c) => (
             <li key={c.id}>
-              <span>{c.emoji} {c.name}</span>
+              <CategoryBadge category={c} />
+              <b>{c.name}</b>
               <small className={c.spent > c.budget ? 'out' : undefined}>
                 {c.spent > c.budget ? `${money(c.spent - c.budget)} over` : `${money(c.budget - c.spent)} left`} of {money(c.budget)}
               </small>

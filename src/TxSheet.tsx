@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Category, type Tx, type TxType } from './db'
-import { dayLabel, everyLabel, money, occurrence, today, type Every } from './lib'
+import { dayLabel, everyLabel, money, occurrence, today, totals, type Every } from './lib'
+import { CategoryBadge, Glyph } from './icons'
 import { guessCategory } from './quick'
 import { Segmented, Sheet, useMoneyFields, useSubmit } from './ui'
 
@@ -27,12 +28,12 @@ export function CategoryPicker({ categories, type, value, onChange, error }: {
   const subs = list.filter((c) => main && c.parentId === main)
   const chip = (c: Category, on: boolean, next = c.id) => (
     <button key={c.id} type="button" aria-pressed={on} onClick={() => onChange(next)}>
-      <span aria-hidden="true">{c.emoji}</span> {c.name}
+      {c.parentId ? <Glyph emoji={c.emoji} /> : <CategoryBadge category={c} />}<span>{c.name}</span>
     </button>
   )
   return (
     <>
-      <fieldset className="chips">
+      <fieldset className="chips tiles">
         <legend>Category</legend>
         {list.filter((c) => !c.parentId).map((c) => chip(c, c.id === main))}
         {error && !chosen && <em role="alert">Choose a category</em>}
@@ -115,33 +116,38 @@ export function TxSheet({ tx, draft, onClose }: { tx?: Tx; draft?: Partial<Tx>; 
   )
 }
 
-/** Transactions grouped by day. Tapping a row opens it for editing. */
-export function TxList({ txs, categories }: { txs: Tx[]; categories: Map<number, Category> }) {
+/** Transactions as one list, or grouped by day with each day's spending. Tapping a row opens it for editing. */
+export function TxList({ txs, categories, byDay = false }: { txs: Tx[]; categories: Map<number, Category>; byDay?: boolean }) {
   const [editing, setEditing] = useState<Tx>()
-  const days = Map.groupBy(txs, (t) => t.date)
+  const list = (rows: Tx[]) => (
+    <ul className="rows">
+      {rows.map((t) => {
+        const c = categories.get(t.categoryId)
+        const detail = [(t.note || c?.parentId) && categoryPath(categories, t.categoryId), !byDay && dayLabel(t.date), t.recurringId && 'Repeats']
+          .filter(Boolean).join(' · ')
+        return (
+          <li key={t.id}>
+            <button className="row" onClick={() => setEditing(t)}>
+              <CategoryBadge category={c} />
+              <span className="row-main"><b>{t.note || c?.name}</b>{detail && <small>{detail}</small>}</span>
+              <span className={t.type === 'income' ? 'num in' : 'num'}>{t.type === 'income' ? '+' : '−'}{money(t.amount)}</span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
   return (
     <>
-      {[...days].map(([date, rows]) => (
-        <section key={date} className="day">
-          <h3>{dayLabel(date)}</h3>
-          <ul className="rows">
-            {rows.map((t) => {
-              const c = categories.get(t.categoryId)
-              const path = categoryPath(categories, t.categoryId)
-              const detail = [(t.note || c?.parentId) && path, t.recurringId && 'Repeats'].filter(Boolean).join(' · ')
-              return (
-                <li key={t.id}>
-                  <button className="row" onClick={() => setEditing(t)}>
-                    <span className="badge" aria-hidden="true">{c?.emoji}</span>
-                    <span className="row-main"><b>{t.note || c?.name}</b>{detail && <small>{detail}</small>}</span>
-                    <span className={t.type === 'income' ? 'num in' : 'num'}>{t.type === 'income' ? '+' : '−'}{money(t.amount)}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ))}
+      {!byDay ? list(txs) : [...Map.groupBy(txs, (t) => t.date)].map(([date, rows]) => {
+        const { expense } = totals(rows)
+        return (
+          <section key={date} className="day">
+            <div className="day-head"><h3>{dayLabel(date)}</h3>{rows.length > 1 && expense > 0 && <span>{money(expense)}</span>}</div>
+            {list(rows)}
+          </section>
+        )
+      })}
       {editing && <TxSheet tx={editing} onClose={() => setEditing(undefined)} />}
     </>
   )

@@ -8,7 +8,7 @@ import { RecurringPage } from './pages/Recurring'
 import { runRecurring } from './db'
 import { Settings } from './pages/Settings'
 import { TxSheet } from './TxSheet'
-import { Icon } from './ui'
+import { Icon } from './icons'
 
 const onHash = (changed: () => void) => {
   addEventListener('hashchange', changed)

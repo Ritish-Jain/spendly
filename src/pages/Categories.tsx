@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { db, deleteCategory, type Category, type TxType } from '../db'
 import { amountText, money, parseAmount } from '../lib'
 import { useCategories } from '../TxSheet'
-import { Icon, Segmented, Sheet, useSubmit } from '../ui'
+import { CategoryBadge, categoryIcons, Glyph, Icon } from '../icons'
+import { Segmented, Sheet, useSubmit } from '../ui'
 
 type Draft = Partial<Category> & Pick<Category, 'type' | 'parentId'>
 
@@ -24,7 +25,7 @@ export function Categories() {
         {list.filter((c) => !c.parentId).map((c) => (
           <li key={c.id}>
             <button className="row" onClick={() => setOpen(c)}>
-              <span className="badge" aria-hidden="true">{c.emoji}</span>
+              <CategoryBadge category={c} />
               <span className="row-main"><b>{c.name}</b><small>{list.filter((s) => s.parentId === c.id).map((s) => s.name).join(', ')}</small></span>
               {c.budget && <span className="row-end"><span className="num">{money(c.budget)}</span><small>a month</small></span>}
             </button>
@@ -42,7 +43,7 @@ function CategorySheet({ category, parent, subs, onOpen, onClose }: {
 }) {
   const { id, type, parentId } = category
   const [name, setName] = useState(category.name ?? '')
-  const [emoji, setEmoji] = useState(category.emoji ?? '')
+  const [emoji, setEmoji] = useState(category.emoji ?? '🏷️')
   const [budget, setBudget] = useState(category.budget ? amountText(category.budget) : '')
   const [message, setMessage] = useState('')
   // A subcategory returns to its parent, where it was opened from.
@@ -51,7 +52,7 @@ function CategorySheet({ category, parent, subs, onOpen, onClose }: {
   const onSubmit = useSubmit(async () => {
     const amount = budget.trim() ? parseAmount(budget) : undefined
     if (amount === null) { setMessage('Enter a budget like 2000, or leave it empty'); return false }
-    const row = { name: name.trim(), emoji: emoji.trim() || '🏷️', budget: amount }
+    const row = { name: name.trim(), emoji, budget: amount }
     if (!row.name) return false
     if (id) await db.categories.update(id, row)
     else await db.categories.add({ ...row, type, parentId })
@@ -67,12 +68,8 @@ function CategorySheet({ category, parent, subs, onOpen, onClose }: {
   return (
     <Sheet title={parent ? `${id ? 'Edit' : 'Add'} subcategory in ${parent.name}` : id ? 'Edit category' : 'Add category'} onClose={done}>
       <form onSubmit={onSubmit}>
-        <div className="field-row">
-          <label className="field emoji"><span>Emoji</span>
-            <input placeholder="🏷️" maxLength={8} value={emoji} onChange={(e) => setEmoji(e.target.value)} /></label>
-          <label className="field grow"><span>Name</span>
-            <input data-autofocus={!id || undefined} required pattern=".*\S.*" maxLength={24} value={name} onChange={(e) => setName(e.target.value)} /></label>
-        </div>
+        <label className="field"><span>Name</span>
+          <input data-autofocus={!id || undefined} required pattern=".*\S.*" maxLength={24} value={name} onChange={(e) => setName(e.target.value)} /></label>
         {type === 'expense' && !parentId && (
           <label className="field"><span>Monthly budget (optional)</span>
             <input inputMode="decimal" placeholder="₹ 2,000" value={budget} onChange={(e) => { setBudget(e.target.value); setMessage('') }} /></label>
@@ -80,10 +77,17 @@ function CategorySheet({ category, parent, subs, onOpen, onClose }: {
         {id && !parentId && (
           <fieldset className="chips">
             <legend>Subcategories</legend>
-            {subs.map((s) => <button key={s.id} type="button" onClick={() => onOpen(s)}><span aria-hidden="true">{s.emoji}</span> {s.name}</button>)}
+            {subs.map((s) => <button key={s.id} type="button" onClick={() => onOpen(s)}><Glyph emoji={s.emoji} /><span>{s.name}</span></button>)}
             <button type="button" className="add" onClick={() => onOpen({ type, parentId: id })}>+ Add subcategory</button>
           </fieldset>
         )}
+        <fieldset className="icon-grid">
+          <legend>Icon</legend>
+          {/* An emoji saved before icons existed stays available as a choice. */}
+          {[...new Set([category.emoji ?? '🏷️', ...Object.keys(categoryIcons)])].map((e) => (
+            <button key={e} type="button" aria-pressed={e === emoji} aria-label={categoryIcons[e]?.[1] ?? e} onClick={() => setEmoji(e)}><Glyph emoji={e} /></button>
+          ))}
+        </fieldset>
         {message && <em role="alert">{message}</em>}
         <div className="actions">
           {id && <button type="button" className="btn danger" onClick={remove}>Delete</button>}

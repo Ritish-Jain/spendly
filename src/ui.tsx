@@ -1,20 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Icon } from './icons'
 import { addMonths, amountText, monthLabel, parseAmount, thisMonth, today } from './lib'
-
-const paths = {
-  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
-  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
-  people: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 010 6M18 14.5c2.2.8 3.5 2.800 3.500 5.500',
-  stats: 'M5 20v-7M12 20V5M19 20v-10',
-  plus: 'M12 5v14M5 12h14',
-  gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5',
-  left: 'M15 5l-7 7 7 7',
-  right: 'M9 5l7 7-7 7',
-  close: 'M6 6l12 12M18 6L6 18',
-}
-export const Icon = ({ name }: { name: keyof typeof paths }) => (
-  <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>
-)
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)

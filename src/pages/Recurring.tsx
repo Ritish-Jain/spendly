@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, runRecurring, type Recurring, type TxType } from '../db'
 import { everyLabel, fullDate, money, occurrence, type Every } from '../lib'
 import { CategoryPicker, useCategories } from '../TxSheet'
-import { Empty, Icon, Segmented, Sheet, useMoneyFields, useSubmit } from '../ui'
+import { CategoryBadge, Icon } from '../icons'
+import { Empty, Segmented, Sheet, useMoneyFields, useSubmit } from '../ui'
 
 const nextDate = (r: Recurring) => occurrence(r.start, r.every, r.done)
 
@@ -24,7 +25,7 @@ export function RecurringPage() {
           {[...rules].sort((a, b) => nextDate(a).localeCompare(nextDate(b))).map((r) => (
             <li key={r.id}>
               <button className="row" onClick={() => setOpen(r)}>
-                <span className="badge" aria-hidden="true">{categories.get(r.categoryId)?.emoji}</span>
+                <CategoryBadge category={categories.get(r.categoryId)} />
                 <span className="row-main"><b>{r.note || categories.get(r.categoryId)?.name}</b><small>{everyLabel[r.every]} · next {fullDate(nextDate(r))}</small></span>
                 <span className={r.type === 'income' ? 'num in' : 'num'}>{r.type === 'income' ? '+' : '−'}{money(r.amount)}</span>
               </button>

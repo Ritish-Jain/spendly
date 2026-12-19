@@ -2,8 +2,12 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
 import { addMonths, money, monthLabel, thisMonth, totals } from '../lib'
+import { CategoryBadge } from '../icons'
 import { useCategories } from '../TxSheet'
 import { Empty, MonthPicker } from '../ui'
+
+/** A small spend still counts for something, so it never reads as 0%. */
+const share = (part: number) => (part < 0.005 ? 'under 1%' : `${Math.round(part * 100)}%`)
 
 export function Stats() {
   const [month, setMonth] = useState(thisMonth)
@@ -76,10 +80,11 @@ export function Stats() {
             const c = categories.get(id)
             return (
               <li key={id}>
-                <span>{c?.emoji} {c?.name}<small>{Math.round((amount / current.expense) * 100)}%</small></span>
+                <CategoryBadge category={c} />
+                <span>{c?.name}<small>{share(amount / current.expense)}</small></span>
                 <b>{money(amount)}</b>
                 <div><i style={{ width: `${(amount / ranked[0][1].amount) * 100}%` }} /></div>
-                {subs.size > 0 && <small className="sub-lines">{[...subs].sort((a, b) => b[1] - a[1]).map(([name, sum]) => `${name} ${money(sum)}`).join(' · ')}</small>}
+                {subs.size > 0 && <small className="sub-lines">{[...subs].sort((a, b) => b[1] - a[1]).map(([name, sum]) => `${name}\u00a0${money(sum)}`).join(' · ')}</small>}
               </li>
             )
           })}

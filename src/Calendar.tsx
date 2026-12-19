@@ -26,7 +26,7 @@ export function Calendar({ month, txs, day, onPick }: { month: string; txs: Tx[]
           </button>
         ))}
       </div>
-      <p><i className="dot" aria-hidden="true" /> Income that day. Darker days cost more.</p>
+      <p><i className="dot" aria-hidden="true" /> Income that day. Stronger colour means more spent.</p>
     </div>
   )
 }
