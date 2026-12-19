@@ -892,6 +892,28 @@ Total,,,,51430.50,`
   assert.equal(await count(p, 'txs'), 5)
 })
 
+check('import puts category names from Cashew where they belong', async (p) => {
+  const line = (amount: string, main: string, sub = '', income = 'false') => `Bank,${amount},INR,,,2026-01-05 10:00:00.000,${income},default,${main},${sub}`
+  await importFile(p, ['account,amount,currency,title,note,date,income,type,category name,subcategory name',
+    line('-10', 'Dining', 'Lunch'), line('-20', 'Dining', 'Ration'), line('-30', 'Travel', 'Metro'), line('-40', 'Entertainment'),
+    line('-50', 'Travel', 'Flight'), line('-60', 'Savings'), line('70', 'Income', '', 'true')].join('\n'))
+  await has(p, 'Same as in Spendly: Dining → Food, Ration → Kirana, Metro → Bus & train, Entertainment → Fun, Income → Other')
+  await has(p, 'New categories: Lunch, Flight, Savings')
+  await D(p).getByRole('button', { name: 'Add', exact: true }).click()
+  await closed(p)
+  await go(p, '#/transactions')
+  await p.getByLabel('Search all months').fill(' ')
+  await p.getByLabel('Search all months').fill('›')
+  for (const x of ['Food › Lunch', 'Groceries › Kirana', 'Travel › Bus & train', 'Travel › Flight']) await has(p, x)
+})
+check('a problem can be reported, without any data from the app', async (p) => {
+  await addTx(p, '123', 'Food', 'private note')
+  await go(p, '#/settings')
+  const url = decodeURIComponent(await p.getByRole('link', { name: 'Report a problem' }).getAttribute('href'))
+  assert.match(url, /^https:\/\/github\.com\/Ritish-Jain\/spendly\/issues\/new\?/)
+  assert(url.includes('What went wrong?') && !/123|private/.test(url.split('---')[0]))
+})
+
 check('import undo takes back only what was imported', async (p) => {
   await addTx(p, '20', 'Food', 'chai')
   const cats = await count(p, 'categories')
@@ -1046,7 +1068,7 @@ check(
 
     const bad: string[] = []
     // Names, file formats and the column names a CSV must have stay in English.
-    const keep = /Spendly|iPhone|EMI|Netflix|WhatsApp|CSV|Excel|Cashew|PDF|English|Person|Type|Date|Amount|gave|got|INR|\b(am|pm|k|L)\b/g
+    const keep = /Spendly|iPhone|GitHub|EMI|Netflix|WhatsApp|CSV|Excel|Cashew|PDF|English|Person|Type|Date|Amount|gave|got|INR|\b(am|pm|k|L)\b/g
     const look = async (where: string) => {
       const found = await p.evaluate(() => {
         const out: string[] = []

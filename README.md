@@ -25,4 +25,6 @@ The first row names the columns; order does not matter and extra columns are ign
 - Spends: `Date`, `Amount`, and optionally `Type` (expense or income), `Category`, `Subcategory`, `Note`, `Time`. Separate `Debit` and `Credit` columns also work, as in bank statements, and so does Cashew's own export.
 - Udhaar: `Person`, `Date`, `Amount`, `Type` (gave or got), and optionally `Note`, `Due`. Separate `Gave` and `Got` columns also work.
 
+Category names from other apps join the matching starter category (Dining is Food, Metro is Bus & train). The preview lists every match; other names become new categories.
+
 Dates like 05/12/2026 are read day first, unless the file can only be month first or a month-first date style is chosen in settings.

@@ -76,7 +76,11 @@ export const hi = {
   'Save backup': 'बैकअप सेव करें', 'Load backup': 'बैकअप लगाएँ', 'Download spends for Excel (CSV)': 'खर्च Excel में निकालें (CSV)', 'Load this backup? Everything in the app now will be removed.': 'यह बैकअप लगाएँ? ऐप में अभी जो है, सब हट जाएगा।',
   'Backup loaded.': 'बैकअप लग गया।', 'Could not load this file.': 'यह फ़ाइल वापस नहीं लाई जा सकी।', 'This is not a Spendly backup file.': 'यह Spendly की बैकअप फ़ाइल नहीं है।',
 
+  'Report a problem': 'समस्या बताएँ', 'Opens GitHub, where you need an account. Everyone can read it, so do not write names or amounts.': 'GitHub खुलेगा, जहाँ खाता चाहिए। इसे सब पढ़ सकते हैं, इसलिए नाम या रकम न लिखें।',
+  'What went wrong?': 'क्या गड़बड़ हुई?', 'What did you press before that?': 'उससे पहले आपने क्या दबाया था?',
+
   // Import
+  'Same as in Spendly: {list}': 'Spendly में इन नामों से: {list}',
   'Add from file': 'फ़ाइल से जोड़ें',
   'Bring your old spends or udhaar from a CSV file. It can be from your bank, Excel or the Cashew app. The file must have Date and Amount columns. For udhaar, also Person and Type (gave or got).':
     'अपने पुराने खर्च या उधार CSV फ़ाइल से लाएँ। फ़ाइल बैंक, Excel या Cashew ऐप की हो सकती है। उसमें Date और Amount कॉलम होने चाहिए। उधार के लिए Person और Type (gave या got) भी।',

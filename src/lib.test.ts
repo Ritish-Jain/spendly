@@ -4,7 +4,7 @@ import { parseCsv, readAmount, readDate, readTime, splitCsv } from './csv'
 import { hi } from './hi'
 import { currencies, regionDefaults, regions, setPrefs, t } from './prefs'
 import { addMonths, daysBetween, dueLabel, dayLabel, formatDate, formatTime, isDate, ledger, money, occurrence, openDue, parseAmount, runningSpend, shortMoney, symbol, today, whatsappLink, withRunningBalance } from './lib'
-import { guessCategory, parseQuick } from './quick'
+import { guessCategory, parseQuick, starterName, starterSub } from './quick'
 
 describe('parseAmount', () => {
   it('reads rupees as paise', () => {
@@ -126,6 +126,14 @@ describe('quick entry', () => {
   it('prefers what this person chose before', () => {
     expect(guessCategory('Chai', cats, [{ note: 'chai', categoryId: 6 }])?.id).toBe(6)
   })
+})
+
+it('knows what other apps call the starter categories', () => {
+  expect(['Dining', 'Bills & Fees', 'Transit', 'Pets'].map(starterName)).toEqual(['Food', 'Bills', 'Travel', 'Pets'])
+  expect(starterSub('Food', 'Ration')).toEqual({ main: 'Groceries', sub: 'Kirana' })
+  expect(starterSub('Travel', 'Metro')).toEqual({ main: 'Travel', sub: 'Bus & train' })
+  // Kept as they are: more exact than Restaurant, about a car, or not known.
+  for (const [main, sub] of [['Food', 'Lunch'], ['Car', 'Gas'], ['Travel', 'Flight']]) expect(starterSub(main, sub)).toBeUndefined()
 })
 
 describe('CSV import', () => {

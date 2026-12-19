@@ -25,6 +25,9 @@ async function exportCsv() {
   download(new File(['\ufeff' + ['Date,Type,Category,Subcategory,Amount,Note,Time', ...rows].join('\n')], `spendly-${today()}.csv`, { type: 'text/csv' }))
 }
 
+const reportLink = () => `https://github.com/Ritish-Jain/spendly/issues/new?title=${encodeURIComponent('Problem: ')}&body=${encodeURIComponent(
+  `${t('What went wrong?')}\n\n\n${t('What did you press before that?')}\n\n\n---\n${navigator.userAgent}`)}`
+
 export function Settings() {
   const budget = useLiveQuery(async () => (await db.settings.get('budget'))?.value ?? 0)
   const [theme, setTheme] = useState(localStorage.getItem('theme') ?? 'auto')
@@ -80,6 +83,9 @@ export function Settings() {
         <div className="quiet-actions"><button onClick={exportCsv}>{t('Download spends for Excel (CSV)')}</button></div>
         <p role="status">{message}</p>
       </section>
+      <ul className="rows">
+        <li><a className="row" href={reportLink()} target="_blank" rel="noreferrer"><span className="badge"><Icon name="report" /></span><span className="row-main"><b>{t('Report a problem')}</b><small>{t('Opens GitHub, where you need an account. Everyone can read it, so do not write names or amounts.')}</small></span><Icon name="right" /></a></li>
+      </ul>
     </>
   )
 }

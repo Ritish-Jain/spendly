@@ -1,7 +1,7 @@
 import type { Parsed } from './csv'
 import { runImport, type Added, type Plan } from './importer'
 import { fullDate, money } from './lib'
-import { t } from './prefs'
+import { categoryName, t } from './prefs'
 import { Sheet, useSubmit } from './ui'
 
 const few = (list: (string | number)[], n: number) => {
@@ -45,6 +45,7 @@ export function ImportSheet({ parsed, plan, onDone, onClose }: { parsed: Parsed;
             </div>
           </>
         ) : <p className="preview-total"><b>{t('Nothing new to add')}</b></p>}
+        {plan.matched.size > 0 && <p>{t('Same as in Spendly: {list}', { list: [...plan.matched].map(([from, to]) => `${from} → ${categoryName(to)}`).join(', ') })}</p>}
         {names.length > 0 && <p>{t(udhaar ? 'New people: {list}' : 'New categories: {list}', { list: few(names, 8) })}</p>}
         {plan.repeats > 0 && <p>{t('{n} already in the app, not added again', { n: plan.repeats })}</p>}
         {[...parsed.skipped].map(([why, at]) => <p key={why}>{t('{n} not added: {why} (row {list})', { n: at.length, why: t(why), list: few(at, 5) })}</p>)}

@@ -34,6 +34,26 @@ const hints = ([
   ['', 'Salary', 'salary सैलरी वेतन'],
 ] as [string, string, string][]).map(([sub, main, list]) => [sub, main, words(list)] as const)
 
+// What other apps call the starter categories.
+const otherNames: Record<string, string> = {
+  dining: 'Food', 'eating out': 'Food', transit: 'Travel', transport: 'Travel', transportation: 'Travel', entertainment: 'Fun',
+  utilities: 'Bills', medical: 'Health', healthcare: 'Health', housing: 'Rent', income: 'Other', gifts: 'Gift',
+}
+/** The starter category meant by a name from another app: Dining is Food, and so is the first part of "Food & drinks". */
+export const starterName = (name: string) => {
+  const first = name.split(/[&/,]| and /i)[0].trim()
+  return otherNames[first.toLowerCase()] ?? first
+}
+/** Where a subcategory from another app belongs: Metro under Travel is Bus & train, Ration under Food is Groceries > Kirana. */
+export function starterSub(main: string, name: string) {
+  const [word, ...more] = words(name)
+  const hint = !more.length && hints.find(([sub, , list]) => sub && list.includes(word))
+  // Lunch and dinner say more than Restaurant, so they stay. Only food and groceries are mixed up between apps.
+  if (!hint || hint[0] === 'Restaurant') return
+  const food = ['Food', 'Groceries']
+  return hint[1] === main || (food.includes(main) && food.includes(hint[1])) ? { main: hint[1], sub: hint[0] } : undefined
+}
+
 /** Best category for some text: what this person chose last time, then category names, then common words. */
 export function guessCategory(text: string, categories: Category[], history: Pick<Tx, 'note' | 'categoryId'>[]): Category | undefined {
   const typed = words(text)

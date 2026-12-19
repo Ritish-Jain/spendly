@@ -1,6 +1,6 @@
 import { db, type Category, type Entry, type Person, type Tx, type TxType } from './db'
 import type { Parsed } from './csv'
-import { guessCategory, words } from './quick'
+import { guessCategory, starterName, starterSub, words } from './quick'
 
 /**
  * What an import would add, worked out before anything is stored.
@@ -13,6 +13,8 @@ export interface Plan {
   people: Person[]
   /** Everyone's name, for showing the entries. */
   names: Map<number, string>
+  /** Names from the file and the category each was put in. */
+  matched: Map<string, string>
   /** Rows that match something already in the app. */
   repeats: number
 }
@@ -32,7 +34,7 @@ function repeatCheck(existing: string[]) {
 }
 
 export async function planImport(parsed: Parsed): Promise<Plan> {
-  const plan: Plan = { txs: [], entries: [], categories: [], people: [], names: new Map(), repeats: 0 }
+  const plan: Plan = { txs: [], entries: [], categories: [], people: [], names: new Map(), matched: new Map(), repeats: 0 }
 
   if (parsed.kind === 'udhaar') {
     const people = await db.people.toArray()
@@ -78,8 +80,18 @@ export async function planImport(parsed: Parsed): Promise<Plan> {
       const isMain = categories.some((c) => c.type === type && !c.parentId && same(c.name, main))
       const child = !isMain && !sub && categories.find((c) => c.type === type && c.parentId && same(c.name, main))
       if (child) return child.id
-      const id = findOrAdd(type, main)
-      return sub ? findOrAdd(type, sub, id) : id
+      const find = (name: string, parentId = 0) => categories.find((c) => c.type === type && c.parentId === parentId && same(c.name, name))
+      const own = find(main)
+      const parent = own ?? find(starterName(main))
+      if (parent && !own) plan.matched.set(main, parent.name)
+      const id = parent?.id ?? findOrAdd(type, main)
+      if (!sub) return id
+      const hint = !find(sub, id) && parent && starterSub(parent.name, sub)
+      const group = hint && find(hint.main)
+      const known = group && find(hint.sub, group.id)
+      if (!known) return findOrAdd(type, sub, id)
+      plan.matched.set(sub, known.name)
+      return known.id
     }
     return learned.get(noteKey(type, note)) ?? guessCategory(note, categories.filter((c) => c.type === type), [])?.id ?? findOrAdd(type, 'Other')
   }
