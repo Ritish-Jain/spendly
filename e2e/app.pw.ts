@@ -1,0 +1,848 @@
+import { test, type Page } from '@playwright/test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
+
+/** Each check starts with an empty app, accepts confirm boxes, and fails on any page error. */
+function check(name: string, run: (p: any) => Promise<void>, use: Parameters<typeof test.use>[0] = {}) {
+  test.describe(() => {
+    test.use(use)
+    test(name, async ({ page }: { page: Page }) => {
+      const errors: string[] = []
+      page.on('pageerror', (e) => errors.push(e.message))
+      page.on('dialog', (d) => d.accept())
+      await page.goto('/')
+      await page.locator('h1').waitFor()
+      await run(page)
+      assert.deepEqual(errors, [], 'page errors')
+    })
+  })
+}
+
+const text = (p) => p.evaluate(() => document.body.innerText.replace(/\s+/g, ' '))
+const has = async (p, t) => {
+  try {
+    await p.waitForFunction((t) => document.body.innerText.replace(/\s+/g, ' ').includes(t), t, {
+      timeout: 5000,
+    })
+  } catch {
+    throw Error(`missing "${t}" in: ${(await text(p)).slice(0, 200)}`)
+  }
+}
+const go = (p, h) =>
+  p.evaluate((h) => {
+    location.hash = h
+  }, h)
+const D = (p) => p.locator('dialog')
+const closed = (p) => D(p).waitFor({ state: 'detached', timeout: 5000 })
+const openAdd = async (p) => {
+  await p.click('.fab')
+  await D(p).waitFor()
+}
+const save = (p) => D(p).getByRole('button', { name: 'Save' }).click()
+const addTx = async (p, amt, cat, note = '', type = 'Expense') => {
+  await openAdd(p)
+  await D(p).getByRole('button', { name: type, exact: true }).click()
+  await D(p).locator('.amount-field input').fill(amt)
+  await D(p).locator('.chips button', { hasText: cat }).first().click()
+  await D(p).locator('.grow input').fill(note)
+  await save(p)
+  await closed(p)
+}
+const addPerson = async (p, name, amt = '', dir = 'I gave', phone = '') => {
+  await go(p, '#/udhaar')
+  await p.getByRole('button', { name: 'Add person' }).first().click()
+  await D(p).getByLabel('Name').fill(name)
+  await D(p).locator('[type=tel]').fill(phone)
+  await D(p).getByRole('button', { name: dir }).click()
+  await D(p).locator('.amount-field input').fill(amt)
+  await save(p)
+  await closed(p)
+  await p.locator('h1', { hasText: name.trim() }).waitFor()
+}
+const count = (p, s) =>
+  p.evaluate(
+    (s) =>
+      new Promise((ok) => {
+        const r = indexedDB.open('spendly')
+        r.onsuccess = () => {
+          const q = r.result.transaction(s).objectStore(s).count()
+          q.onsuccess = () => {
+            r.result.close()
+            ok(q.result)
+          }
+        }
+      }),
+    s,
+  )
+const seed = (p, o) =>
+  p.evaluate(
+    (o) =>
+      new Promise((ok, no) => {
+        const r = indexedDB.open('spendly')
+        r.onsuccess = () => {
+          const t = r.result.transaction(Object.keys(o), 'readwrite')
+          for (const k in o) for (const v of o[k]) t.objectStore(k).put(v)
+          t.oncomplete = () => {
+            r.result.close()
+            ok()
+          }
+          t.onerror = () => no(t.error)
+        }
+      }),
+    o,
+  )
+const fits = async (p, n) => {
+  const w: any = await p.evaluate(() => {
+    const bad = [...document.querySelectorAll('main *, .tabs *, dialog *')].filter((e) => {
+      const r = e.getBoundingClientRect()
+      return r.width && r.right > innerWidth + 1
+    })
+    return [
+      document.documentElement.scrollWidth - innerWidth,
+      bad.slice(0, 3).map((e) => e.tagName + '.' + e.className),
+    ]
+  })
+  assert(w[0] <= 0 && !w[1].length, `${n} overflows: ${JSON.stringify(w)}`)
+}
+const iso = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+check('add, edit, delete transaction', async (p) => {
+  await addTx(p, '100.25', 'Food', 'tea')
+  await has(p, '₹100.25')
+  await p.locator('.row').first().click()
+  await D(p).locator('.amount-field input').fill('200')
+  await save(p)
+  await closed(p)
+  await has(p, '₹200')
+  await p.locator('.row').first().click()
+  await D(p).getByRole('button', { name: 'Delete' }).click()
+  await closed(p)
+  await has(p, 'No spends yet')
+})
+check('changing expense to income needs a new category', async (p) => {
+  await addTx(p, '100', 'Food')
+  await p.locator('.row').first().click()
+  await D(p).getByRole('button', { name: 'Income', exact: true }).click()
+  await save(p)
+  await has(p, 'Choose a category')
+  await D(p).locator('.chips button', { hasText: 'Salary' }).click()
+  await save(p)
+  await closed(p)
+  await has(p, '+₹100')
+})
+check('double-tap Save adds one transaction', async (p) => {
+  await openAdd(p)
+  await D(p).locator('.amount-field input').fill('50')
+  await D(p).locator('.chips button').first().click()
+  await D(p)
+    .getByRole('button', { name: 'Save' })
+    .evaluate((b) => {
+      b.click()
+      b.click()
+    })
+  await closed(p)
+  await p.waitForTimeout(200)
+  assert.equal(await count(p, 'txs'), 1)
+})
+check('double-tap Save adds one person', async (p) => {
+  await go(p, '#/udhaar')
+  await p.getByRole('button', { name: 'Add person' }).first().click()
+  await D(p).getByLabel('Name').fill('A')
+  await D(p).locator('.amount-field input').fill('50')
+  await D(p)
+    .getByRole('button', { name: 'Save' })
+    .evaluate((b) => {
+      b.click()
+      b.click()
+    })
+  await closed(p)
+  await p.waitForTimeout(200)
+  assert.equal(await count(p, 'people'), 1)
+})
+check('double-tap Save adds one udhaar entry', async (p) => {
+  await addPerson(p, 'A', '500')
+  await p.getByRole('button', { name: 'I received' }).click()
+  await D(p).locator('.amount-field input').fill('50')
+  await D(p)
+    .getByRole('button', { name: 'Save' })
+    .evaluate((b) => {
+      b.click()
+      b.click()
+    })
+  await closed(p)
+  await p.waitForTimeout(200)
+  assert.equal(await count(p, 'entries'), 2)
+})
+check('bad amounts are refused', async (p) => {
+  await openAdd(p)
+  await D(p).locator('.chips button').first().click()
+  for (const a of ['', '0', '-5', 'abc', '1.234', '99999999999']) {
+    await D(p).locator('.amount-field input').fill(a)
+    await save(p)
+    await has(p, 'Enter an amount above 0')
+  }
+  assert.equal(await count(p, 'txs'), 0)
+})
+check('future date is refused', async (p) => {
+  await openAdd(p)
+  await D(p).locator('.chips button').first().click()
+  await D(p).locator('.amount-field input').fill('5')
+  await D(p).locator('[type=date]').fill('2099-01-01')
+  await save(p)
+  await p.waitForTimeout(200)
+  assert.equal(await count(p, 'txs'), 0)
+})
+check('blank person name is refused', async (p) => {
+  await go(p, '#/udhaar')
+  await p.getByRole('button', { name: 'Add person' }).first().click()
+  await D(p).getByLabel('Name').fill('   ')
+  await save(p)
+  await p.waitForTimeout(200)
+  assert.equal(await count(p, 'people'), 0)
+})
+check('lend, part return, over-return, settle', async (p) => {
+  await addPerson(p, 'Rahul', '5000', 'I gave', '9876543210')
+  const rec = async (a) => {
+    await p.getByRole('button', { name: 'I received' }).click()
+    await D(p).locator('.amount-field input').fill(a)
+    await save(p)
+    await closed(p)
+  }
+  await rec('1999.50')
+  await has(p, 'Still to come back ₹3,000.50')
+  await rec('3500')
+  await has(p, 'You owe them ₹499.50')
+  await p.getByRole('button', { name: 'Settle' }).click()
+  await save(p)
+  await closed(p)
+  await has(p, 'All settled')
+  assert.equal(await p.getByText('Settle full').count(), 0)
+})
+check('udhaar does not touch spending', async (p) => {
+  await addTx(p, '100', 'Food')
+  await addPerson(p, 'R', '5000')
+  await go(p, '#/')
+  await has(p, 'Spent in')
+  await has(p, '₹100')
+  await has(p, 'You will get ₹5,000')
+  assert.equal(await p.locator('.big').innerText(), '₹100')
+})
+check('budget over, change, remove', async (p) => {
+  await go(p, '#/settings')
+  const f = p.getByLabel('Monthly budget in rupees'),
+    s = p.locator('form.card').getByRole('button')
+  await f.fill('100')
+  await s.click()
+  await has(p, 'Budget saved')
+  await addTx(p, '150', 'Food')
+  await go(p, '#/')
+  await has(p, '₹50 over your ₹100')
+  await go(p, '#/settings')
+  await f.fill('')
+  await s.click()
+  await has(p, 'Budget removed')
+  await go(p, '#/')
+  await has(p, 'Set a monthly budget')
+})
+check('categories: add, subcategory, use, blocked delete, free delete', async (p) => {
+  await go(p, '#/categories')
+  await p.locator('.page-head').getByRole('button', { name: 'Add', exact: true }).click()
+  await D(p).getByLabel('Name').fill('Pets')
+  await save(p)
+  await closed(p)
+  await p.locator('.row', { hasText: 'Pets' }).click()
+  await p.getByRole('button', { name: 'Add subcategory' }).click()
+  await D(p).getByLabel('Name').fill('Vet')
+  await save(p)
+  await D(p).getByRole('button', { name: 'Vet' }).waitFor()
+  await D(p).getByLabel('Close').click()
+  await openAdd(p)
+  await D(p).locator('.amount-field input').fill('70')
+  await D(p).locator('.chips button', { hasText: 'Pets' }).click()
+  await D(p).locator('.subs button', { hasText: 'Vet' }).click()
+  await save(p)
+  await closed(p)
+  await p.locator('.row', { hasText: 'Pets' }).click()
+  await D(p).getByRole('button', { name: 'Delete' }).click()
+  await has(p, "can't be deleted")
+  await D(p).getByLabel('Close').click()
+  await p.locator('.row', { hasText: 'Fun' }).click()
+  await D(p).getByRole('button', { name: 'Delete' }).click()
+  await closed(p)
+  assert.equal(await p.locator('.row', { hasText: 'Fun' }).count(), 0)
+  await go(p, '#/stats')
+  await has(p, 'Vet ₹70')
+  await go(p, '#/transactions')
+  await has(p, 'Pets › Vet')
+})
+
+check('month picker and search', async (p) => {
+  const d = new Date()
+  const prev = iso(new Date(d.getFullYear(), d.getMonth() - 1, 5))
+  await seed(p, { txs: [{ type: 'expense', amount: 7700, categoryId: 1, date: prev, note: 'OldThing' }] })
+  await go(p, '#/transactions')
+  await has(p, 'Nothing in this month')
+  assert(await p.getByLabel('Next month').isDisabled())
+  await p.getByLabel('Previous month').click()
+  await has(p, 'OldThing')
+  await p.getByLabel('Next month').click()
+  await p.getByLabel('Search all months').fill('OLDTH')
+  await has(p, 'OldThing')
+  await p.getByLabel('Search all months').fill('zz')
+  await has(p, 'Nothing matches')
+})
+check('stats keeps up with months older than its window', async (p) => {
+  await go(p, '#/stats')
+  for (let i = 0; i < 14; i++) await p.getByLabel('Previous month').click()
+  await has(p, 'No spends in this month')
+  assert.equal(await p.locator('.columns [aria-pressed=true]').count(), 1)
+  for (let i = 0; i < 14; i++) await p.getByLabel('Next month').click()
+  assert(await p.getByLabel('Next month').isDisabled())
+})
+check('bad links do not break the app', async (p) => {
+  for (const h of ['#/udhaar/999', '#/udhaar/abc', '#/nope']) {
+    await go(p, h)
+    await p.waitForTimeout(300)
+    assert((await text(p)).length > 40 && (await p.locator('.tabs').count()), h + ' blank')
+    if (h.includes('udhaar')) await has(p, 'no longer here')
+  }
+})
+check('a page change while the app is starting is not missed', async (p) => {
+  await p.addInitScript(() => {
+    const add = window.addEventListener
+    window.addEventListener = function (type, ...rest) {
+      // Change the address after the first render but before the app listens for changes.
+      if (type === 'hashchange') history.replaceState(null, '', '#/settings')
+      return add.call(this, type, ...rest)
+    }
+  })
+  await p.reload()
+  await p.locator('h1', { hasText: 'Settings' }).waitFor()
+})
+check('markup in names stays text', async (p) => {
+  await addPerson(p, '<img src=x onerror=window.X=1>', '5')
+  await p.waitForTimeout(200)
+  assert.equal(await p.evaluate(() => (window as any).X), undefined)
+})
+check('backup restores all; broken files change nothing', async (p) => {
+  await addTx(p, '12.34', 'Food', 'keep')
+  await addPerson(p, 'Rahul', '5000')
+  await go(p, '#/settings')
+  const [dl] = await Promise.all([
+    p.waitForEvent('download'),
+    p.getByRole('button', { name: 'Save backup' }).click(),
+  ])
+  const json = readFileSync(await dl.path(), 'utf8'),
+    b = JSON.parse(json)
+  const up = (s) =>
+    p
+      .locator('[type=file]')
+      .setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(s) })
+  const mut = (f) => {
+    const c = structuredClone(b)
+    f(c)
+    return JSON.stringify(c)
+  }
+  const bads = {
+    junk: 'hello',
+    amount: mut((c) => (c.txs[0].amount = -1)),
+    orphan: mut((c) => (c.entries[0].personId = 77)),
+    emptyName: mut((c) => (c.people[0].name = '')),
+    badDate: mut((c) => (c.txs[0].date = '2026-99-99')),
+    dupId: mut((c) => c.people.push(c.people[0])),
+  }
+  const wrong = []
+  for (const [k, s] of Object.entries(bads)) {
+    await p.reload()
+    await up(s)
+    await p.waitForTimeout(350)
+    const t = await text(p)
+    if (!t.includes('not a valid')) wrong.push(k)
+    if (t.includes('Backup restored')) {
+      await up(json)
+      await p.waitForTimeout(200)
+    }
+  }
+  assert.deepEqual(wrong, [], 'accepted or unclear error: ' + wrong)
+  await seed(p, { people: [{ name: 'Extra', phone: '' }] })
+  await up(json)
+  await has(p, 'Backup restored')
+  assert.equal(await count(p, 'people'), 1)
+  await go(p, '#/udhaar')
+  await has(p, '₹5,000')
+})
+check('CSV is right and formula-safe', async (p) => {
+  await addTx(p, '12.34', 'Food', '=1+1 "q", x')
+  await go(p, '#/settings')
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /CSV/ }).click()])
+  const s = readFileSync(await dl.path(), 'utf8')
+  assert(s.includes(`${iso()},expense,"Food","",12.34,"'=1+1 ""q"", x"`), s)
+})
+check('theme choice survives reload', async (p) => {
+  await go(p, '#/settings')
+  const bg = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  await p.getByRole('button', { name: 'Dark' }).click()
+  const d = await bg()
+  await p.reload()
+  await p.locator('h1').waitFor()
+  assert.equal(await bg(), d)
+  await p.getByRole('button', { name: 'Light' }).click()
+  assert.notEqual(await bg(), d)
+})
+check('data survives reload', async (p) => {
+  await addPerson(p, 'Stay', '10')
+  await p.reload()
+  await has(p, 'Stay')
+})
+check('sheet closes by Escape, backdrop and X', async (p) => {
+  await openAdd(p)
+  await p.keyboard.press('Escape')
+  await closed(p)
+  await openAdd(p)
+  await p.mouse.click(160, 8)
+  await closed(p)
+  await openAdd(p)
+  await D(p).getByLabel('Close').click()
+  await closed(p)
+})
+const big = async (p) => {
+  await seed(p, {
+    settings: [{ key: 'budget', value: 999999999900 }],
+    txs: [
+      {
+        type: 'expense',
+        amount: 999999999999,
+        categoryId: 1,
+        date: iso(),
+        note: 'Averyveryverylongnotewithoutanyspaces'.repeat(3),
+      },
+      { type: 'income', amount: 999999999999, categoryId: 11, date: iso(), note: '' },
+    ],
+    people: [{ id: 1, name: 'Mahendrasinhvenkatanarasimharajuvaripeta Krishnamurthy', phone: '9876543210' }],
+    entries: [
+      { personId: 1, type: 'gave', amount: 999999999999, date: iso(), note: 'x'.repeat(120) },
+      { personId: 1, type: 'got', amount: 99999999999, date: iso(), note: '' },
+    ],
+  })
+  await p.reload()
+  await p.locator('h1').waitFor()
+}
+check(
+  'huge values and long names fit a 320px screen',
+  async (p) => {
+    await big(p)
+    const bad = []
+    for (const h of [
+      '#/',
+      '#/transactions',
+      '#/stats',
+      '#/udhaar',
+      '#/udhaar/1',
+      '#/settings',
+      '#/categories',
+      '#/recurring',
+    ]) {
+      await go(p, h)
+      await p.waitForTimeout(250)
+      try {
+        if (h === '#/stats') await p.locator('summary').click()
+        await fits(p, h)
+      } catch (e) {
+        bad.push(e.message)
+      }
+    }
+    await go(p, '#/transactions')
+    await p.getByRole('button', { name: 'Calendar' }).click()
+    try {
+      await fits(p, 'calendar')
+    } catch (e) {
+      bad.push(e.message)
+    }
+    await openAdd(p)
+    try {
+      await fits(p, 'sheet')
+    } catch (e) {
+      bad.push(e.message)
+    }
+    assert.deepEqual(bad, [])
+  },
+  { viewport: { width: 320, height: 600 } },
+)
+check('5000 transactions stay quick', async (p) => {
+  const now = new Date()
+  await seed(p, {
+    txs: Array.from({ length: 5000 }, (_, i) => ({
+      type: 'expense',
+      amount: 100 + i,
+      categoryId: 1 + (i % 10),
+      date: iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (i % 900))),
+      note: 'n' + i,
+    })),
+  })
+  await p.reload()
+  await p.locator('h1').waitFor()
+  const ms = {}
+  for (const [h, s] of [
+    ['#/', '.row'],
+    ['#/stats', '.bars li'],
+    ['#/transactions', '.row'],
+  ]) {
+    const t = Date.now()
+    await go(p, h)
+    await p.locator(s).first().waitFor()
+    ms[h] = Date.now() - t
+  }
+  const t = Date.now()
+  await p.getByLabel('Search all months').fill('n')
+  await p.waitForFunction(() => document.querySelectorAll('.row').length > 4000)
+  ms.searchAll = Date.now() - t
+  console.log('timings ms', JSON.stringify(ms))
+  assert(Object.values(ms).every((x) => x < 1500))
+})
+for (const scheme of ['light', 'dark'])
+  check(
+    `accessibility, ${scheme}`,
+    async (p) => {
+      await addTx(p, '100', 'Food', 'tea')
+      await addPerson(p, 'Rahul', '500', 'I gave', '9876543210')
+      await addPerson(p, 'Priya', '50', 'I received')
+      const out = []
+      const run = async (n) => {
+        await p.waitForTimeout(350)
+        await p.evaluate(axe)
+        const r = await p.evaluate(() => (window as any).axe.run())
+        for (const v of r.violations)
+          out.push(`${n}: ${v.id} [${v.impact}] ${v.nodes[0].target} x${v.nodes.length}`)
+      }
+      for (const h of [
+        '#/',
+        '#/transactions',
+        '#/stats',
+        '#/udhaar',
+        '#/udhaar/1',
+        '#/settings',
+        '#/categories',
+        '#/recurring',
+      ]) {
+        await go(p, h)
+        await run(h)
+      }
+      await openAdd(p)
+      await save(p)
+      await run('sheet')
+      assert.deepEqual(out, [])
+    },
+    { colorScheme: scheme },
+  )
+
+const quick = async (p, text) => {
+  await go(p, '#/')
+  await p.getByLabel('Quick add').fill(text)
+  await p.locator('.quick').getByRole('button', { name: 'Add', exact: true }).click()
+}
+check('quick add saves, learns, and asks when unsure', async (p) => {
+  await quick(p, 'chai 20')
+  await has(p, 'Added ₹20 in Food › Chai & snacks')
+  await quick(p, 'tiffin 60')
+  await D(p).waitFor()
+  assert.equal(await D(p).locator('.amount-field input').inputValue(), '60')
+  await D(p).locator('.chips button', { hasText: 'Food' }).click()
+  await save(p)
+  await closed(p)
+  await quick(p, 'tiffin 70')
+  await has(p, 'Added ₹70 in Food')
+  await p.getByRole('button', { name: 'Change' }).click()
+  await D(p).getByRole('button', { name: 'Delete' }).click()
+  await closed(p)
+  await quick(p, 'salary 50000')
+  await has(p, 'Added ₹50,000 in Salary')
+  await has(p, 'Income this month ₹50,000')
+  assert.equal(await count(p, 'txs'), 3)
+})
+check('double-tap quick add saves once', async (p) => {
+  await p.getByLabel('Quick add').fill('chai 20')
+  await p
+    .locator('.quick button')
+    .first()
+    .evaluate((b) => {
+      b.click()
+      b.click()
+    })
+  await has(p, 'Added ₹20')
+  assert.equal(await count(p, 'txs'), 1)
+})
+check('a note picks the category until one is chosen by hand', async (p) => {
+  await openAdd(p)
+  const on = () => D(p).locator('.chips [aria-pressed=true]').allInnerTexts()
+  await D(p).getByLabel('Note').fill('petrol')
+  assert.match((await on()).join(), /Travel.*Petrol/s)
+  await D(p).locator('.chips button', { hasText: 'Shopping' }).click()
+  await D(p).getByLabel('Note').fill('chai')
+  assert.match((await on()).join(), /Shopping/)
+})
+check('recurring catches up once and continues on later dates', async (p) => {
+  await p.clock.setFixedTime('2026-03-31T10:00:00+05:30')
+  await p.reload()
+  await openAdd(p)
+  await D(p).locator('.amount-field input').fill('9000')
+  await D(p).getByLabel('Note').fill('rent')
+  await D(p).getByLabel('Date').fill('2026-01-31')
+  await D(p).getByLabel('Repeat').selectOption('month')
+  await save(p)
+  await closed(p)
+  assert.equal(await count(p, 'txs'), 3)
+  await go(p, '#/recurring')
+  await has(p, 'next 30 Apr 2026')
+  await p.reload()
+  await has(p, 'next 30 Apr 2026')
+  assert.equal(await count(p, 'txs'), 3)
+  await p.clock.setFixedTime('2026-05-31T10:00:00+05:30')
+  await p.reload()
+  await has(p, 'next 30 Jun 2026')
+  assert.equal(await count(p, 'txs'), 5)
+  // Changing only the amount keeps the 31st; stopping keeps past entries.
+  await p.locator('.row').click()
+  await D(p).locator('.amount-field input').fill('9500')
+  await save(p)
+  await closed(p)
+  await p.clock.setFixedTime('2026-07-31T10:00:00+05:30')
+  await p.reload()
+  await has(p, 'next 31 Aug 2026')
+  await p.locator('.row').click()
+  await D(p).getByRole('button', { name: 'Stop' }).click()
+  await closed(p)
+  assert.equal(await count(p, 'txs'), 7)
+})
+check('recurring can start on a future date', async (p) => {
+  await p.clock.setFixedTime('2026-03-10T10:00:00+05:30')
+  await p.reload()
+  await go(p, '#/recurring')
+  await p.locator('.page-head').getByRole('button', { name: 'Add', exact: true }).click()
+  await D(p).locator('.amount-field input').fill('199')
+  await D(p).locator('.chips button', { hasText: 'Fun' }).click()
+  await D(p).getByLabel('Next date').fill('2026-03-15')
+  await save(p)
+  await closed(p)
+  assert.equal(await count(p, 'txs'), 0)
+  await p.clock.setFixedTime('2026-03-15T00:10:00+05:30')
+  await p.reload()
+  await has(p, 'next 15 Apr 2026')
+  assert.equal(await count(p, 'txs'), 1)
+})
+check('due dates: late, reminder text, cleared by repayment', async (p) => {
+  await p.clock.setFixedTime('2026-06-01T10:00:00+05:30')
+  await p.reload()
+  await go(p, '#/udhaar')
+  await p.getByRole('button', { name: 'Add person' }).first().click()
+  await D(p).getByLabel('Name').fill('Rahul')
+  await D(p).locator('[type=tel]').fill('9876543210')
+  await D(p).locator('.amount-field input').fill('5000')
+  await D(p).getByLabel('They return by').fill('2026-06-05')
+  await save(p)
+  await closed(p)
+  await has(p, 'Next payment due in 4 days')
+  await p.clock.setFixedTime('2026-06-10T10:00:00+05:30')
+  await p.reload()
+  await has(p, '₹5,000 is 5 days late')
+  assert.match(
+    decodeURIComponent(await p.locator('a[target=_blank]').getAttribute('href')),
+    /was due on 5 Jun 2026/,
+  )
+  await go(p, '#/')
+  await has(p, 'Udhaar due')
+  await has(p, '5 days late')
+  await go(p, '#/udhaar')
+  await p.locator('.row', { hasText: 'Rahul' }).click()
+  await p.getByRole('button', { name: 'I received' }).click()
+  assert.equal(await D(p).getByLabel('return by').count(), 0)
+  await D(p).locator('.amount-field input').fill('2000')
+  await save(p)
+  await closed(p)
+  await has(p, '₹3,000 is 5 days late')
+  await p.getByRole('button', { name: 'Settle' }).click()
+  await save(p)
+  await closed(p)
+  await has(p, 'All settled')
+  await go(p, '#/')
+  await has(p, 'Recent')
+  assert(!(await text(p)).includes('Udhaar due'))
+})
+check('category budget shows left, then over, counting subcategories', async (p) => {
+  await go(p, '#/categories')
+  await p.locator('.row', { hasText: 'Food' }).click()
+  await D(p).getByLabel('Monthly budget').fill('abc')
+  await save(p)
+  await has(p, 'Enter a budget like 2000')
+  await D(p).getByLabel('Monthly budget').fill('100')
+  await save(p)
+  await closed(p)
+  await quick(p, 'chai 30')
+  await has(p, '₹70 left of ₹100')
+  await quick(p, 'restaurant 90')
+  await has(p, '₹20 over of ₹100')
+})
+check('calendar shows days and adds to the chosen one', async (p) => {
+  await p.clock.setFixedTime('2026-03-20T10:00:00+05:30')
+  await p.reload()
+  await seed(p, {
+    txs: [{ type: 'expense', amount: 125000, categoryId: 1, date: '2026-03-05', note: 'Party' }],
+  })
+  await p.reload()
+  await p.locator('h1').waitFor()
+  await go(p, '#/transactions')
+  await p.getByRole('button', { name: 'Calendar' }).click()
+  await has(p, '1.3k')
+  // 1 March 2026 is a Sunday, the first column.
+  assert.equal(
+    await p
+      .locator('.days button')
+      .first()
+      .evaluate((b) => b.style.gridColumnStart),
+    '1',
+  )
+  assert(await p.getByRole('button', { name: /21 Mar 2026/ }).isDisabled())
+  await p.getByRole('button', { name: /5 Mar 2026: spent ₹1,250/ }).click()
+  await has(p, 'Party')
+  await p.getByRole('button', { name: /^Add for/ }).click()
+  await D(p).locator('.amount-field input').fill('40')
+  await D(p).getByLabel('Note').fill('chai')
+  await save(p)
+  await closed(p)
+  await p.getByRole('button', { name: /5 Mar 2026: spent ₹1,290/ }).waitFor()
+})
+for (const kind of ['PDF', 'Image'])
+  check(`statement as ${kind}`, async (p) => {
+    await p.addInitScript(() => {
+      ;(navigator as any).canShare = () => false
+    })
+    await p.reload()
+    await p.locator('h1').waitFor()
+    await seed(p, {
+      people: [{ id: 1, name: 'राहुल Sharma', phone: '' }],
+      entries: Array.from({ length: 45 }, (_, i) => ({
+        personId: 1,
+        type: i % 3 ? 'gave' : 'got',
+        amount: 10050 + i * 100,
+        date: '2026-01-05',
+        note: `note ${i}`,
+      })),
+    })
+    await go(p, '#/udhaar/1')
+    await p.getByRole('button', { name: 'Share statement' }).click()
+    const files = []
+    p.on('download', (d) => files.push(d))
+    const [first] = await Promise.all([
+      p.waitForEvent('download'),
+      p.getByRole('button', { name: kind, exact: true }).click(),
+    ])
+    await closed(p)
+    const data = readFileSync(await first.path())
+    if (kind === 'PDF') {
+      const raw = data.toString('latin1')
+      assert(raw.startsWith('%PDF-1.4') && raw.includes('/Count 3'), raw.slice(0, 200))
+      const start = Number(/startxref\n(\d+)/.exec(raw)[1])
+      assert.equal(raw.slice(start, start + 4), 'xref')
+      raw
+        .slice(start)
+        .match(/\d{10} 00000 n/g)
+        .forEach((l, i) => assert(raw.slice(parseInt(l, 10)).startsWith(`${i + 1} 0 obj`)))
+      assert.equal(first.suggestedFilename().includes('राहुल-Sharma-statement'), true)
+    } else assert.equal(data.subarray(1, 4).toString(), 'PNG')
+  })
+check('statement uses the share sheet on phones', async (p) => {
+  await p.addInitScript(() => {
+    const n = navigator as any
+    n.canShare = () => true
+    n.share = async (d) => {
+      ;(window as any).shared = d.files.map((f) => f.type)
+    }
+  })
+  await p.reload()
+  await addPerson(p, 'Rahul', '500')
+  await p.getByRole('button', { name: 'Share statement' }).click()
+  await p.getByRole('button', { name: 'PDF' }).click()
+  await closed(p)
+  assert.deepEqual(await p.evaluate(() => (window as any).shared), ['application/pdf'])
+})
+const v1 = {
+  categories: [
+    { id: 1, name: 'Food', emoji: 'F', type: 'expense' },
+    { id: 2, name: 'Petrol', emoji: 'P', type: 'expense' },
+    { id: 3, name: 'Travel', emoji: 'T', type: 'expense' },
+  ],
+  txs: [{ id: 1, type: 'expense', amount: 4500, categoryId: 2, date: iso(), note: 'bike' }],
+  people: [{ id: 1, name: 'Rahul', phone: '' }],
+  entries: [{ id: 1, personId: 1, type: 'gave', amount: 500000, date: '2026-01-05', note: '' }],
+  settings: [{ key: 'budget', value: 2000000 }],
+}
+check('data from the first version survives the upgrade', async (p) => {
+  await p.route('**/blank', (r) => r.fulfill({ contentType: 'text/html', body: '<p>blank</p>' }))
+  await p.goto('/blank')
+  await p.evaluate(
+    (v1) =>
+      new Promise<void>((ok, no) => {
+        indexedDB.deleteDatabase('spendly').onsuccess = () => {
+          const r = indexedDB.open('spendly', 10) // Dexie stores version 1 as 10
+          r.onupgradeneeded = () => {
+            const make = (n, idx) => {
+              const s = r.result.createObjectStore(
+                n,
+                n === 'settings' ? { keyPath: 'key' } : { keyPath: 'id', autoIncrement: true },
+              )
+              idx.forEach((i) => s.createIndex(i, i))
+              v1[n].forEach((x) => s.add(x))
+            }
+            make('categories', ['type'])
+            make('txs', ['date', 'categoryId'])
+            make('people', [])
+            make('entries', ['personId'])
+            make('settings', [])
+          }
+          r.onsuccess = () => {
+            r.result.close()
+            ok()
+          }
+          r.onerror = () => no(r.error)
+        }
+      }),
+    v1,
+  )
+  await p.goto('/')
+  await has(p, 'You will get ₹5,000')
+  await has(p, 'bike')
+  await has(p, 'of ₹20,000 budget')
+  await go(p, '#/categories')
+  await has(p, 'Chai & snacks, Restaurant')
+  // Their own "Petrol" stays as it was and is not made a second time under Travel.
+  assert.equal(((await text(p)).match(/Petrol/g) ?? []).length, 1)
+})
+check('a backup from the first version restores', async (p) => {
+  await go(p, '#/settings')
+  await p.locator('[type=file]').setInputFiles({
+    name: 'old.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ app: 'spendly', version: 1, ...v1 })),
+  })
+  await has(p, 'Backup restored')
+  await go(p, '#/udhaar')
+  await has(p, 'Rahul')
+})
+
+test('works offline after the first visit', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Playwright can only switch service workers offline in Chromium')
+  const c = await browser.newContext({ serviceWorkers: 'allow' })
+  const p = await c.newPage()
+  await p.goto('/')
+  await addPerson(p, 'Offline Friend', '10')
+  await p.evaluate(() => navigator.serviceWorker.ready)
+  await p.reload()
+  await p.waitForFunction(() => navigator.serviceWorker.controller)
+  await c.setOffline(true)
+  await p.reload()
+  await has(p, 'Offline Friend')
+  await c.close()
+})

@@ -1,0 +1,11 @@
+.env*
+.vercel
+node_modules
+dist
+.git
+.DS_Store
+.claude
+e2e
+test-results
+playwright-report
+.impeccable
