@@ -29,7 +29,7 @@ const hints: [string, string, string][] = [
   ['Books', 'Education', 'book books kitab'],
   ['', 'Salary', 'salary'],
 ]
-const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean)
+export const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean)
 
 /** Best category for some text: what this person chose last time, then category names, then common words. */
 export function guessCategory(text: string, categories: Category[], history: Pick<Tx, 'note' | 'categoryId'>[]): Category | undefined {

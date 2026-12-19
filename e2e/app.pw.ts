@@ -340,7 +340,7 @@ check('backup restores all; broken files change nothing', async (p) => {
     b = JSON.parse(json)
   const up = (s) =>
     p
-      .locator('[type=file]')
+      .locator('[type=file][accept^=".json"]')
       .setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(s) })
   const mut = (f) => {
     const c = structuredClone(b)
@@ -378,7 +378,7 @@ check('backup restores all; broken files change nothing', async (p) => {
 check('CSV is right and formula-safe', async (p) => {
   await addTx(p, '12.34', 'Food', '=1+1 "q", x')
   await go(p, '#/settings')
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /CSV/ }).click()])
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Export.*CSV/ }).click()])
   const s = readFileSync(await dl.path(), 'utf8')
   assert(s.includes(`${iso()},expense,"Food","",12.34,"'=1+1 ""q"", x"`), s)
 })
@@ -534,6 +534,13 @@ for (const scheme of ['light', 'dark'])
       await openAdd(p)
       await save(p)
       await run('sheet')
+      await D(p).locator('.tiles > button', { hasText: 'Food' }).click()
+      await run('subcategories')
+      await p.keyboard.press('Escape')
+      await closed(p)
+      await importFile(p, 'Date,Amount,Category\n2026-01-05,100,Pets\n,5,')
+      await D(p).waitFor()
+      await run('import')
       assert.deepEqual(out, [])
     },
     { colorScheme: scheme },
@@ -822,7 +829,7 @@ check('data from the first version survives the upgrade', async (p) => {
 })
 check('a backup from the first version restores', async (p) => {
   await go(p, '#/settings')
-  await p.locator('[type=file]').setInputFiles({
+  await p.locator('[type=file][accept^=".json"]').setInputFiles({
     name: 'old.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ app: 'spendly', version: 1, ...v1 })),
@@ -830,6 +837,111 @@ check('a backup from the first version restores', async (p) => {
   await has(p, 'Backup restored')
   await go(p, '#/udhaar')
   await has(p, 'Rahul')
+})
+
+const importFile = async (p, csv: string | Buffer, name = 'x.csv') => {
+  await go(p, '#/settings')
+  await p.locator('input[accept^=".csv"]').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(csv as string) })
+}
+
+check('import spends: preview, categories, repeats, undo', async (p) => {
+  await addTx(p, '20', 'Food', 'chai')
+  const day = await p.evaluate(() => new Date().toLocaleDateString('en-CA'))
+  const cats = await count(p, 'categories')
+  const csv = `Date,Type,Category,Subcategory,Amount,Note
+${day},expense,Food,,20,chai
+${day},expense,food,Restaurant,450.50,Dinner
+${day},expense,Pets,Vet,900,Moti
+${day},income,Salary,,50000,Pay
+${day},expense,,,60,doodh
+2099-01-01,expense,Food,,5,later
+Total,,,,51430.50,`
+  await importFile(p, csv)
+  await D(p).waitFor()
+  await has(p, '4 new entries')
+  await has(p, 'Spent ₹1,410.50')
+  await has(p, 'Income ₹50,000')
+  await has(p, 'New categories: Pets, Vet')
+  await has(p, '1 already in the app')
+  await has(p, '1 left out, date is in the future (row 7)')
+  await has(p, '1 left out, no clear date (row 8)')
+  assert.equal(await count(p, 'txs'), 1, 'preview stores nothing')
+
+  await D(p).getByRole('button', { name: 'Cancel' }).click()
+  await closed(p)
+  assert.equal(await count(p, 'txs'), 1, 'cancel stores nothing')
+
+  await importFile(p, csv)
+  await D(p).getByRole('button', { name: 'Import' }).evaluate((b) => { b.click(); b.click() })
+  await closed(p)
+  await has(p, '4 entries added.')
+  assert.equal(await count(p, 'txs'), 5)
+  assert.equal(await count(p, 'categories'), cats + 2)
+  await go(p, '#/transactions')
+  for (const t of ['Food › Restaurant', 'Pets › Vet', 'Groceries › Milk']) await has(p, t)
+
+  // The same file again adds nothing.
+  await importFile(p, csv)
+  await has(p, 'Nothing new to add')
+  await D(p).locator('.actions').getByRole('button', { name: 'Close' }).click()
+  await closed(p)
+  assert.equal(await count(p, 'txs'), 5)
+})
+
+check('import undo takes back only what was imported', async (p) => {
+  await addTx(p, '20', 'Food', 'chai')
+  const cats = await count(p, 'categories')
+  await importFile(p, 'Date,Amount,Category\n2026-01-05,100,Pets\n2026-01-06,200,Pets')
+  await D(p).getByRole('button', { name: 'Import' }).click()
+  await has(p, '2 entries added.')
+  await p.getByRole('button', { name: 'Undo import' }).click()
+  await has(p, 'Import undone.')
+  assert.equal(await count(p, 'txs'), 1)
+  assert.equal(await count(p, 'categories'), cats)
+})
+
+check('import udhaar joins people already there', async (p) => {
+  await addPerson(p, 'Rahul', '1000')
+  await importFile(p, 'Person,Date,Type,Amount,Note\nrahul,05/01/2026,gave,500,cash\nRahul,09/01/2026,got,200,upi\nPriya,10/01/2026,got,300,')
+  await has(p, 'Import udhaar')
+  await has(p, 'I gave ₹500')
+  await has(p, 'I received ₹500')
+  await has(p, 'New people: Priya')
+  await D(p).getByRole('button', { name: 'Import' }).click()
+  await closed(p)
+  assert.equal(await count(p, 'people'), 2)
+  await go(p, '#/udhaar')
+  await has(p, '₹1,300')
+  await has(p, '₹300')
+})
+
+check('files that cannot be imported say why and change nothing', async (p) => {
+  await importFile(p, 'a,b\n1,2')
+  await has(p, 'Could not find a Date and an Amount column')
+  await importFile(p, 'PK\u0003\u0004zip', 'x.xlsx')
+  await has(p, 'save it as CSV first')
+  assert.equal(await count(p, 'txs'), 0)
+})
+
+check('an export from Spendly imports back unchanged', async (p) => {
+  await addTx(p, '75.50', 'Travel', '=1+1, "quoted"')
+  await go(p, '#/settings')
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Export.*CSV/ }).click()])
+  await importFile(p, readFileSync(await dl.path()))
+  await has(p, 'Nothing new to add')
+  await has(p, '1 already in the app')
+})
+
+check('subcategories open in view when a category is chosen', async (p) => {
+  await openAdd(p)
+  for (const cat of ['Food', 'Fun', 'Education']) {
+    await D(p).locator('.tiles > button', { hasText: cat }).click()
+    const box = await D(p).locator('.subs').boundingBox()
+    const bar = await D(p).locator('.actions').boundingBox()
+    const tile = await D(p).locator('.tiles > button', { hasText: cat }).boundingBox()
+    assert.ok(box.y + box.height <= bar.y + 1, `${cat}: subcategories are above the Save bar`)
+    assert.ok(box.y >= tile.y + tile.height - 1 && box.y - tile.y - tile.height < 20, `${cat}: right under its row`)
+  }
 })
 
 test('works offline after the first visit', async ({ browser, browserName }) => {

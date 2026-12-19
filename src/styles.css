@@ -189,7 +189,6 @@ small.out { color: var(--bad); font-weight: 600; }
 .sheet-stack p { color: var(--muted); }
 .hero .due { color: var(--hero-ink); font-weight: 600; }
 .hero .due.late { color: var(--hero-warn); }
-.chips.subs button { min-height: 44px; font-size: 0.92rem; }
 .chips .add { color: var(--brand); font-weight: 600; background: none; border: 1px dashed var(--muted); }
 
 .quick { display: grid; gap: 4px; }
@@ -222,8 +221,14 @@ small.out { color: var(--bad); font-weight: 600; }
 /* Category tiles: icon above name, four across, so every choice is in view at once. */
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .tiles em { grid-column: 1 / -1; }
-.tiles button { flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 76px; padding: 8px 2px; border-radius: 14px; background: none; font-size: 0.875rem; line-height: 1.15; overflow-wrap: anywhere; }
+.tiles > button { flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 76px; padding: 8px 2px; border-radius: 14px; background: none; font-size: 0.875rem; line-height: 1.15; overflow-wrap: anywhere; }
 .tiles [aria-pressed='true'] { background: var(--brand); }
+/* The chosen category's subcategories, opened under its row. */
+.tiles .subs { grid-column: 1 / -1; gap: 6px; padding: 8px; border-radius: 16px; background: var(--bg); }
+.tiles .subs button { padding: 6px 12px; font-size: 0.9rem; background: var(--card); }
+.tiles .subs [aria-pressed='true'] { background: var(--brand); }
+.sheet-stack .preview-total { font-size: 1.15rem; color: var(--ink); }
+.sheet .rows { border: 1px solid var(--line); }
 .icon-grid { border: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
 .icon-grid legend { font-size: 0.85rem; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
 .icon-grid button { height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); }

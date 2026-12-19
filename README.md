@@ -12,6 +12,16 @@ Before the first browser test run: `npx playwright install webkit`. Google Chrom
 
 - `src/lib.ts`: money, dates and ledger maths. Amounts are whole paise.
 - `src/db.ts`: IndexedDB tables, backup and restore.
+- `src/csv.ts`, `src/importer.ts`: reading a CSV, and planning, storing and undoing an import.
 - `src/pages/`: one file per screen.
 
 Installing to a phone's home screen with offline support needs `dist/` hosted over HTTPS.
+
+## CSV import
+
+The first row names the columns; order does not matter and extra columns are ignored.
+
+- Spends: `Date`, `Amount`, and optionally `Type` (expense or income), `Category`, `Subcategory`, `Note`. Separate `Debit` and `Credit` columns also work, as in bank statements, and so does Cashew's own export.
+- Udhaar: `Person`, `Date`, `Amount`, `Type` (gave or got), and optionally `Note`, `Due`. Separate `Gave` and `Got` columns also work.
+
+Dates like 05/12/2026 are read day first, unless the file can only be month first.

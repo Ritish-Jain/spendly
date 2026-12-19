@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Category } from './db'
+import { parseCsv, readAmount, readDate, splitCsv } from './csv'
 import { addMonths, daysBetween, dueLabel, isDate, ledger, money, occurrence, openDue, parseAmount, shortMoney, today, whatsappLink, withRunningBalance } from './lib'
 import { guessCategory, parseQuick } from './quick'
 
@@ -114,5 +115,71 @@ describe('quick entry', () => {
   })
   it('prefers what this person chose before', () => {
     expect(guessCategory('Chai', cats, [{ note: 'chai', categoryId: 6 }])?.id).toBe(6)
+  })
+})
+
+describe('CSV import', () => {
+  const rows = (text: string) => parseCsv(text).rows as any[]
+
+  it('splits quotes, line breaks, and other separators', () => {
+    expect(splitCsv('a,"b, ""c""\nd"\r\n1,2')).toEqual([['a', 'b, "c"\nd'], ['1', '2']])
+    expect(splitCsv('a;b\n1,5;2')).toEqual([['a', 'b'], ['1,5', '2']])
+  })
+  it('reads amounts exactly, and refuses unclear ones', () => {
+    const good: [string, number][] = [['₹1,23,456.50', 12345650], ['1,234', 123400], ['-20.0', -2000], ['(99.99)', -9999], ['500.00 Dr', -50000], ['Rs. 80', 8000], ['19.99', 1999], ['', 0], ['0.00', 0]]
+    for (const [text, paise] of good) expect(readAmount(text), text).toBe(paise)
+    for (const bad of ['12,50', 'abc', '1.2.3', '1.234,50', '99999999999999']) expect(readAmount(bad), bad).toBeNull()
+  })
+  it('reads common dates, and refuses days that do not exist', () => {
+    for (const d of ['2026-12-05', '05/12/2026', '5-12-26', '05 Dec 2026', '5-Dec-26', 'Dec 5, 2026', '2026-12-05 00:30:00.000', '5th December 2026', 'Sat, 5 Dec 2026'])
+      expect(readDate(d), d).toBe('2026-12-05')
+    expect(readDate('12/05/2026', true)).toBe('2026-12-05')
+    for (const bad of ['31/02/2026', '', 'Total', '5 Dec', '05/13/2026']) expect(readDate(bad), bad).toBeNull()
+  })
+  it('works out month-first files from the whole file', () => {
+    expect(rows('Date,Amount\n01/02/2026,5\n01/25/2026,6').map((r) => r.date)).toEqual(['2026-01-02', '2026-01-25'])
+    expect(rows('Date,Amount\n01/02/2026,5').map((r) => r.date)).toEqual(['2026-02-01'])
+  })
+  it('reads a Cashew export and leaves its lending out', () => {
+    const p = parseCsv(`account,amount,currency,title,note,date,income,type,category name,subcategory name,color,icon,emoji,budget,objective
+Bank,-250.5,INR,Lunch,with team,2026-01-05 13:20:00.000,false,null,Dining,Office,0xff,x.png,,,
+Bank,50000.0,INR,Pay,,2026-01-01 09:00:00.000,true,null,Income,,,,,,
+Bank,-900.0,INR,Rahul,,2026-01-02 09:00:00.000,false,TransactionSpecialType.credit,Dining,,,,,,`)
+    expect(p.rows).toEqual([
+      { date: '2026-01-05', type: 'expense', amount: 25050, note: 'Lunch · with team', category: 'Dining', subcategory: 'Office' },
+      { date: '2026-01-01', type: 'income', amount: 5000000, note: 'Pay', category: 'Income', subcategory: '' },
+    ])
+    expect([...p.skipped]).toEqual([['money lent or borrowed', [4]]])
+  })
+  it('reads a bank statement that starts with account details', () => {
+    const p = parseCsv(`Account Name,Someone
+,
+Txn Date,Value Date,Narration,Withdrawal Amt.,Deposit Amt.,Closing Balance
+01/04/26,01/04/26,UPI-SWIGGY-1,"1,250.00",,"8,750.00"
+02/04/26,02/04/26,SALARY,0.00,"60,000.00","68,750.00"
+,,Total,"1,250.00","60,000.00",`)
+    expect(p.rows).toMatchObject([
+      { date: '2026-04-01', type: 'expense', amount: 125000, note: 'UPI-SWIGGY-1' },
+      { date: '2026-04-02', type: 'income', amount: 6000000, note: 'SALARY' },
+    ])
+    expect([...p.skipped]).toEqual([['no clear date', [6]]])
+  })
+  it('takes the direction from the sign only when the file uses signs', () => {
+    expect(rows('Date,Amount\n2026-01-01,5\n2026-01-02,6').map((r) => r.type)).toEqual(['expense', 'expense'])
+    expect(rows('Date,Amount\n2026-01-01,5\n2026-01-02,-6').map((r) => r.type)).toEqual(['income', 'expense'])
+    expect(rows('Date,Amount,Dr/Cr\n2026-01-01,5,CR\n2026-01-02,6,DR').map((r) => r.type)).toEqual(['income', 'expense'])
+  })
+  it('reads udhaar with a type column or with two amount columns', () => {
+    expect(rows('Person,Date,Type,Amount,Due\nRahul,2026-01-01,gave,500,2026-02-01\nRahul,2026-01-09,Returned,200,')).toMatchObject([
+      { person: 'Rahul', type: 'gave', amount: 50000, due: '2026-02-01' }, { person: 'Rahul', type: 'got', amount: 20000, due: '' }])
+    expect(rows('Name,Date,You gave,You got\nPriya,2026-01-01,500,\nPriya,2026-01-02,,100')).toMatchObject([
+      { person: 'Priya', type: 'gave', amount: 50000 }, { person: 'Priya', type: 'got', amount: 10000 }])
+  })
+  it('treats a plain Name column as what was bought', () => {
+    expect(parseCsv('Name,Date,Amount\nMilk,2026-01-01,60')).toMatchObject({ kind: 'spends', rows: [{ note: 'Milk', type: 'expense' }] })
+  })
+  it('refuses a file without the needed columns', () => {
+    expect(() => parseCsv('a,b\n1,2')).toThrow('Date and an Amount')
+    expect(() => parseCsv('')).toThrow('Date and an Amount')
   })
 })

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Category, type Tx, type TxType } from './db'
 import { dayLabel, everyLabel, money, occurrence, today, totals, type Every } from './lib'
@@ -26,26 +26,31 @@ export function CategoryPicker({ categories, type, value, onChange, error }: {
   const chosen = value ? categories?.get(value) : undefined
   const main = chosen?.parentId || chosen?.id
   const subs = list.filter((c) => main && c.parentId === main)
+  const subsRef = useRef<HTMLDivElement>(null)
+  const tapped = useRef(false)
+  useEffect(() => {
+    if (tapped.current) subsRef.current?.scrollIntoView({ block: 'nearest' })
+    tapped.current = false
+  }, [main])
   const chip = (c: Category, on: boolean, next = c.id) => (
-    <button key={c.id} type="button" aria-pressed={on} onClick={() => onChange(next)}>
+    <button key={c.id} type="button" aria-pressed={on} onClick={() => { tapped.current = true; onChange(next) }}>
       {c.parentId ? <Glyph emoji={c.emoji} /> : <CategoryBadge category={c} />}<span>{c.name}</span>
     </button>
   )
+  const tiles = list.filter((c) => !c.parentId).map((c) => chip(c, c.id === main))
+  // Subcategories open right under the row of the chosen category (rows are 4 wide), where the eye already is.
+  if (subs.length) tiles.splice(Math.ceil((list.filter((c) => !c.parentId).findIndex((c) => c.id === main) + 1) / 4) * 4, 0, (
+    <div key="subs" ref={subsRef} className="chips subs" role="group" aria-label="Subcategory, optional">
+      {/* Tapping the chosen one again goes back to the main category. */}
+      {subs.map((c) => chip(c, c.id === value, c.id === value ? main : c.id))}
+    </div>
+  ))
   return (
-    <>
-      <fieldset className="chips tiles">
-        <legend>Category</legend>
-        {list.filter((c) => !c.parentId).map((c) => chip(c, c.id === main))}
-        {error && !chosen && <em role="alert">Choose a category</em>}
-      </fieldset>
-      {subs.length > 0 && (
-        <fieldset className="chips subs">
-          <legend>Subcategory (optional)</legend>
-          {/* Tapping the chosen one again goes back to the main category. */}
-          {subs.map((c) => chip(c, c.id === value, c.id === value ? main : c.id))}
-        </fieldset>
-      )}
-    </>
+    <fieldset className="chips tiles">
+      <legend>Category</legend>
+      {tiles}
+      {error && !chosen && <em role="alert">Choose a category</em>}
+    </fieldset>
   )
 }
 
