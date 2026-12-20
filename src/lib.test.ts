@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Category } from './db'
 import { parseCsv, readAmount, readDate, readTime, splitCsv } from './csv'
 import { hi } from './hi'
-import { currencies, regionDefaults, regions, setPrefs, t } from './prefs'
+import { currencies, prefs, regionDefaults, regions, setPrefs, t } from './prefs'
 import { addMonths, daysBetween, dueLabel, dayLabel, formatDate, formatTime, isDate, ledger, money, occurrence, openDue, parseAmount, perDay, runningSpend, shortMoney, symbol, today, upcoming, whatsappLink, withRunningBalance } from './lib'
 import { guessCategory, parseQuick, starterName, starterSub } from './quick'
 
@@ -234,6 +234,13 @@ describe('region and language', () => {
   it('has every listed country and currency working', () => {
     for (const r of regions) { setPrefs(regionDefaults(r)); expect(money(123456)).toMatch(/1,234\.56/) }
     for (const c of currencies) expect(symbol(c)).toBeTruthy()
+  })
+  it('keeps at least one part of the app on', () => {
+    setPrefs({ spends: false, udhaar: false })
+    expect([prefs.spends, prefs.udhaar]).toEqual([false, true])
+    setPrefs({ spends: true, udhaar: false })
+    expect([prefs.spends, prefs.udhaar]).toEqual([true, false])
+    setPrefs({ udhaar: true })
   })
   it('ignores settings it does not know', () => {
     setPrefs({ currency: 'XXX', region: 'ZZ', date: 'nope' as any })

@@ -75,6 +75,8 @@ export const hi = {
   'Write the amount your bank shows now. After that, every spend, income and udhaar entry changes it. Entries with an older date do not.':
     'बैंक में अभी जितनी रकम दिख रही है, वह लिखें। उसके बाद हर खर्च, आमदनी और उधार की एंट्री से यह बदलेगा। पुरानी तारीख की एंट्री से नहीं।',
   'Write an amount, like 20000': 'रकम लिखें, जैसे 20000',
+  'What do you want to use?': 'आप क्या इस्तेमाल करना चाहते हैं?', 'Spends, income, bank balance and stats': 'खर्च, आमदनी, बैंक बैलेंस और आँकड़े', 'Money you gave or took': 'दिए या लिए हुए पैसे',
+  'Turning one off only hides it. Your entries stay, and come back when you turn it on. One always stays on.': 'बंद करने पर वह सिर्फ़ छिपता है। आपकी एंट्रियाँ रहती हैं और चालू करने पर फिर दिखती हैं। एक हमेशा चालू रहता है।',
   'Light or dark': 'लाइट या डार्क', 'Theme': 'थीम', 'Auto': 'ऑटो', 'Light': 'लाइट', 'Dark': 'डार्क', 'Categories and budgets': 'कैटेगरी और बजट', 'Subcategories, icons, monthly limits': 'सब-कैटेगरी, आइकन, महीने की सीमा',
   'Rent, EMI, subscriptions, salary': 'किराया, EMI, सब्सक्रिप्शन, सैलरी', 'Country and language': 'देश और भाषा', 'Language': 'भाषा', 'Country': 'देश',
   'This sets the currency, date and time below, and the phone code for WhatsApp.': 'इससे नीचे की करेंसी, तारीख और समय, और WhatsApp का फ़ोन कोड तय होता है।',

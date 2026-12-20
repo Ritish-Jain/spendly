@@ -41,6 +41,7 @@ The names and amounts are sample data.
 - WhatsApp reminders, and a statement to share as a PDF or image.
 
 **Your data**
+- Use only spends, only udhaar, or both. Turning one off hides it and keeps its entries.
 - Backup and restore, with a reminder when the last backup is old.
 - Import from a CSV file (bank, Excel or the Cashew app), and export to CSV.
 - English and Hindi, with currency, date and number formats for 21 countries.

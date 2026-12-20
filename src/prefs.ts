@@ -5,7 +5,8 @@ export const dateStyles = ['dmy-text', 'mdy-text', 'dmy', 'mdy', 'ymd'] as const
 type DateStyle = (typeof dateStyles)[number]
 type Clock = '12' | '24'
 type Numbers = 'indian' | 'western'
-export interface Prefs { region: string; currency: string; language: 'en' | 'hi'; date: DateStyle; clock: Clock; numbers: Numbers }
+/** spends, udhaar: which parts of the app are shown. Hiding one never touches its entries. */
+export interface Prefs { region: string; currency: string; language: 'en' | 'hi'; date: DateStyle; clock: Clock; numbers: Numbers; spends: boolean; udhaar: boolean }
 
 /** Currency, phone code, longest local mobile number, date, clock and digit grouping usual in each country. */
 const usual: Record<string, [string, string, number, DateStyle, Clock, Numbers]> = {
@@ -37,7 +38,7 @@ export const currencies = [...new Set([...Object.values(usual).map((u) => u[0]),
 /** Country code and longest local number, for turning a saved phone number into a WhatsApp link. */
 export const dialling = () => ({ code: usual[prefs.region][1], digits: usual[prefs.region][2] })
 
-export function regionDefaults(region: string): Omit<Prefs, 'language'> {
+export function regionDefaults(region: string): Omit<Prefs, 'language' | 'spends' | 'udhaar'> {
   const [currency, , , date, clock, numbers] = usual[region]
   return { region, currency, date, clock, numbers }
 }
@@ -46,6 +47,7 @@ export function regionDefaults(region: string): Omit<Prefs, 'language'> {
 function clean(raw: any): Prefs {
   const one = <T,>(v: any, list: readonly T[], fallback: T) => (list.includes(v) ? (v as T) : fallback)
   const base = regionDefaults(one(raw?.region, regions, 'IN'))
+  const spends = raw?.spends !== false
   return {
     region: base.region,
     currency: one(raw?.currency, currencies, base.currency),
@@ -53,6 +55,9 @@ function clean(raw: any): Prefs {
     date: one(raw?.date, dateStyles, base.date),
     clock: one(raw?.clock, ['12', '24'] as const, base.clock),
     numbers: one(raw?.numbers, ['indian', 'western'] as const, base.numbers),
+    spends,
+    // One part always stays, or the app would be empty.
+    udhaar: raw?.udhaar !== false || !spends,
   }
 }
 function load() {

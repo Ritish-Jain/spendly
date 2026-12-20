@@ -2,13 +2,13 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Home } from './pages/Home'
 import { Transactions } from './pages/Transactions'
 import { Stats } from './pages/Stats'
-import { People, PersonPage } from './pages/Udhaar'
+import { People, PersonPage, PersonSheet } from './pages/Udhaar'
 import { Categories } from './pages/Categories'
 import { RecurringPage } from './pages/Recurring'
 import { runRecurring } from './db'
 import { Settings } from './pages/Settings'
 import { Region } from './pages/Region'
-import { t, usePrefs, type Text } from './prefs'
+import { prefs, t, usePrefs, type Text } from './prefs'
 import { TxSheet } from './TxSheet'
 import { Icon } from './icons'
 import { UndoBar } from './ui'
@@ -36,7 +36,10 @@ export function App() {
     document.addEventListener('visibilitychange', run)
     return () => document.removeEventListener('visibilitychange', run)
   }, [])
-  const [page, id] = route.split('/')
+  const [asked, id] = route.split('/')
+  // A page of a part that is turned off opens Home instead.
+  const hidden = asked === 'udhaar' ? !prefs.udhaar : !prefs.spends && ['transactions', 'stats', 'categories', 'recurring'].includes(asked)
+  const page = hidden ? '' : asked
 
   const link = (to: string, icon: 'home' | 'list' | 'people' | 'stats', text: Text) => (
     <a href={`#/${to}`} aria-current={page === to ? 'page' : undefined}><Icon name={icon} />{t(text)}</a>
@@ -57,12 +60,12 @@ export function App() {
       <UndoBar key={`undo-${route}`} />
       <nav className="tabs" aria-label={t('Main')}>
         {link('', 'home', 'Home')}
-        {link('transactions', 'list', 'Spends')}
-        <button className="fab" aria-label={t('Add expense or income')} onClick={() => setAdding(true)}><Icon name="plus" /></button>
-        {link('udhaar', 'people', 'Udhaar')}
-        {link('stats', 'stats', 'Stats')}
+        {prefs.spends && link('transactions', 'list', 'Spends')}
+        <button className="fab" aria-label={t(prefs.spends ? 'Add expense or income' : 'Add person')} onClick={() => setAdding(true)}><Icon name="plus" /></button>
+        {prefs.udhaar && link('udhaar', 'people', 'Udhaar')}
+        {prefs.spends && link('stats', 'stats', 'Stats')}
       </nav>
-      {adding && <TxSheet onClose={() => setAdding(false)} />}
+      {adding && (prefs.spends ? <TxSheet onClose={() => setAdding(false)} /> : <PersonSheet onClose={() => setAdding(false)} />)}
     </>
   )
 }

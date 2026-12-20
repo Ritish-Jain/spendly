@@ -8,7 +8,7 @@ import { planImport, undoImport, type Added, type Plan } from '../importer'
 import { ImportSheet } from '../ImportSheet'
 import { Icon } from '../icons'
 import { Segmented, useSubmit } from '../ui'
-import { prefs, t } from '../prefs'
+import { prefs, setPrefs, t } from '../prefs'
 
 // A leading = + - @ would be run as a formula by Excel and Sheets.
 const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`
@@ -60,15 +60,28 @@ export function Settings() {
         <a className="icon-btn" href="#/" aria-label={t('Back to Home')}><Icon name="left" /></a>
         <h1>{t('Settings')}</h1>
       </header>
-      {bank && <BalanceForm initial={bank.balance} />}
+      {prefs.spends && bank && <BalanceForm initial={bank.balance} />}
+      <section className="card">
+        <h2>{t('What do you want to use?')}</h2>
+        {(['spends', 'udhaar'] as const).map((part) => (
+          <label key={part} className="toggle">
+            <span><b id={`${part}-name`}>{t(part === 'spends' ? 'Spends' : 'Udhaar')}</b><small id={`${part}-about`}>{t(part === 'spends' ? 'Spends, income, bank balance and stats' : 'Money you gave or took')}</small></span>
+            <input type="checkbox" role="switch" aria-labelledby={`${part}-name`} aria-describedby={`${part}-about`} checked={prefs[part]} disabled={prefs[part] && !prefs[part === 'spends' ? 'udhaar' : 'spends']}
+              onChange={(e) => setPrefs({ [part]: e.target.checked })} />
+          </label>
+        ))}
+        <p>{t('Turning one off only hides it. Your entries stay, and come back when you turn it on. One always stays on.')}</p>
+      </section>
       <section className="card">
         <h2>{t('Light or dark')}</h2>
         <Segmented label={t('Theme')} value={theme} onChange={changeTheme} options={[['auto', t('Auto')], ['light', t('Light')], ['dark', t('Dark')]]} />
       </section>
       <ul className="rows">
         <li><a className="row" href="#/region"><span className="badge"><Icon name="globe" /></span><span className="row-main"><b>{t('Country and language')}</b><small>{prefs.language === 'hi' ? 'हिन्दी' : 'English'} · {money(10000)} · {fullDate(today())}</small></span><Icon name="right" /></a></li>
+        {prefs.spends && <>
         <li><a className="row" href="#/categories"><span className="badge"><Icon name="shapes" /></span><span className="row-main"><b>{t('Categories and budgets')}</b><small>{t('Subcategories, icons, monthly limits')}</small></span><Icon name="right" /></a></li>
         <li><a className="row" href="#/recurring"><span className="badge"><Icon name="repeat" /></span><span className="row-main"><b>{t('Repeat entries')}</b><small>{t('Rent, EMI, subscriptions, salary')}</small></span><Icon name="right" /></a></li>
+        </>}
       </ul>
       <ImportCard />
       <section className="card">
@@ -80,7 +93,7 @@ export function Settings() {
           <button className="btn primary" onClick={saveBackup}>{t('Save backup')}</button>
           <label className="btn">{t('Load backup')}<input type="file" accept=".json,application/json" className="visually-hidden" onChange={restore} /></label>
         </div>
-        <div className="quiet-actions"><button onClick={exportCsv}>{t('Download spends for Excel (CSV)')}</button></div>
+        {prefs.spends && <div className="quiet-actions"><button onClick={exportCsv}>{t('Download spends for Excel (CSV)')}</button></div>}
         <p role="status">{message}</p>
       </section>
       <ul className="rows">
@@ -126,6 +139,8 @@ function ImportCard() {
       {added && <div className="quiet-actions"><button onClick={undo}>{t('Remove these entries')}</button></div>}
       {open && <ImportSheet {...open} onClose={() => setOpen(undefined)} onDone={(a) => {
         const n = a.txs.length + a.entries.length
+        // What was just added should not land in a part that is turned off.
+        setPrefs({ ...(a.txs.length > 0 && { spends: true }), ...(a.entries.length > 0 && { udhaar: true }) })
         setOpen(undefined)
         setAdded(a)
         setMessage(n === 1 ? t('1 entry added.') : t('{n} entries added.', { n }))

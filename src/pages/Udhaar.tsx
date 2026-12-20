@@ -63,7 +63,7 @@ export function People() {
   )
 }
 
-function PersonSheet({ person, onClose }: { person?: Person; onClose: () => void }) {
+export function PersonSheet({ person, onClose }: { person?: Person; onClose: () => void }) {
   const [name, setName] = useState(person?.name ?? '')
   const [phone, setPhone] = useState(person?.phone ?? '')
   const [type, setType] = useState<Direction>('gave')

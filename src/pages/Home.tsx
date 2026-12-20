@@ -4,7 +4,7 @@ import { bankBalance, db, type Tx } from '../db'
 import { saveBackup } from '../files'
 import { addMonths, dayLabel, dueLabel, ledger, money, monthEnd, monthLabel, newestFirst, openDue, perDay, thisMonth, today, daysBetween, totals, upcoming } from '../lib'
 import { guessCategory, parseQuick } from '../quick'
-import { categoryName, t } from '../prefs'
+import { categoryName, prefs, t } from '../prefs'
 import { categoryPath, noteHistory, TxList, TxSheet, useCategories } from '../TxSheet'
 import { CategoryBadge, Icon } from '../icons'
 import { SpendLine } from '../SpendLine'
@@ -71,14 +71,15 @@ export function Home() {
         <section className="card welcome">
           <h2>{t('See where your money goes')}</h2>
           <ul>
-            <li><Icon name="list" />{t('Write your spends in a few seconds')}</li>
-            <li><Icon name="people" />{t('Remember who has to return your money, and when')}</li>
+            {prefs.spends && <li><Icon name="list" />{t('Write your spends in a few seconds')}</li>}
+            {prefs.udhaar && <li><Icon name="people" />{t('Remember who has to return your money, and when')}</li>}
             <li><Icon name="lock" />{t('No login. Your data stays on this device')}</li>
           </ul>
           <div className="quiet-actions"><a href="#/region">{t('Country and language')}</a><a href="#/settings">{t('Load backup')}</a></div>
         </section>
       )}
 
+      {prefs.spends && <>
       <QuickAdd />
 
       <section className="hero">
@@ -89,12 +90,13 @@ export function Home() {
         {balance !== undefined && <p className="hero-foot">{t('Spent in {month}', { month: monthLabel(month, 'name') })} <b>{money(expense)}</b></p>}
         <p className="hero-foot">{t('Income this month')} <b>{money(income)}</b></p>
       </section>
+      </>}
 
-      <a className="split" href="#/udhaar">
+      {prefs.udhaar && <a className="split" href="#/udhaar">
         <span><small>{t('You will get')}</small><b className="in">{money(toGet)}</b></span>
         <span><small>{t('You will give')}</small><b className="out">{money(toPay)}</b></span>
         <Icon name="right" />
-      </a>
+      </a>}
 
       {askBackup && (
         <section className="card backup">
@@ -103,7 +105,7 @@ export function Home() {
         </section>
       )}
 
-      {dues.length > 0 && <>
+      {prefs.udhaar && dues.length > 0 && <>
         <div className="section-head"><h2>{t('Udhaar dates')}</h2></div>
         <ul className="rows dues">
           {dues.map((d) => (
@@ -117,6 +119,7 @@ export function Home() {
         </ul>
       </>}
 
+      {prefs.spends && <>
       {soon.length > 0 && <>
         <div className="section-head"><h2>{t('Next 7 days')}</h2></div>
         <ul className="rows">
@@ -153,6 +156,7 @@ export function Home() {
       <div className="section-head"><h2>{t('Recent')}</h2>{recent.length > 0 && <a href="#/transactions">{t('See all')}</a>}</div>
       {recent.length ? <TxList txs={recent} categories={categories} />
         : <Empty title={t('No spends yet')}><p>{t('Write “chai 20” above, or press + to add your first spend.')}</p></Empty>}
+      </>}
     </>
   )
 }
