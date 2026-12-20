@@ -1,13 +1,12 @@
 import { useState, type ChangeEvent } from 'react'
-import { useLiveQuery } from 'dexie-react-hooks'
-import { bankBalance, db, parseBackup, restoreBackup, setBankBalance } from '../db'
+import { db, parseBackup, restoreBackup } from '../db'
 import { download, saveBackup } from '../files'
-import { amountText, money, newestFirst, parseAmount, today, fullDate } from '../lib'
+import { money, newestFirst, today, fullDate } from '../lib'
 import { readCsvFile, parseCsv, type Parsed } from '../csv'
 import { planImport, undoImport, type Added, type Plan } from '../importer'
 import { ImportSheet } from '../ImportSheet'
 import { Icon } from '../icons'
-import { Segmented, useSubmit } from '../ui'
+import { Segmented } from '../ui'
 import { prefs, setPrefs, t } from '../prefs'
 
 // A leading = + - @ would be run as a formula by Excel and Sheets.
@@ -29,7 +28,6 @@ const reportLink = () => `https://github.com/Ritish-Jain/spendly/issues/new?titl
   `${t('What went wrong?')}\n\n\n${t('What did you press before that?')}\n\n\n---\n${navigator.userAgent}`)}`
 
 export function Settings() {
-  const bank = useLiveQuery(async () => ({ balance: await bankBalance() }))
   const [theme, setTheme] = useState(localStorage.getItem('theme') ?? 'auto')
   const [message, setMessage] = useState('')
 
@@ -60,7 +58,6 @@ export function Settings() {
         <a className="icon-btn" href="#/" aria-label={t('Back to Home')}><Icon name="left" /></a>
         <h1>{t('Settings')}</h1>
       </header>
-      {prefs.spends && bank && <BalanceForm initial={bank.balance} />}
       <section className="card">
         <h2>{t('What do you want to use?')}</h2>
         {(['spends', 'udhaar'] as const).map((part) => (
@@ -146,33 +143,5 @@ function ImportCard() {
         setMessage(n === 1 ? t('1 entry added.') : t('{n} entries added.', { n }))
       }} />}
     </section>
-  )
-}
-
-function BalanceForm({ initial }: { initial?: number }) {
-  const [text, setText] = useState(initial === undefined ? '' : amountText(initial))
-  const [message, setMessage] = useState('')
-  const onSubmit = useSubmit(async () => {
-    if (!text.trim()) {
-      await db.settings.bulkDelete(['balance', 'balanceDate'])
-      return setMessage(t('Balance removed'))
-    }
-    // An account can be empty, which parseAmount does not accept.
-    const value = Number(text) === 0 ? 0 : parseAmount(text)
-    if (value === null) return setMessage(t('Write an amount, like 20000'))
-    await setBankBalance(value)
-    setMessage(t('Balance saved'))
-  })
-  return (
-    <form className="card" onSubmit={onSubmit}>
-      <h2>{t('Bank balance')}</h2>
-      <p>{t('Write the amount your bank shows now. After that, every spend, income and udhaar entry changes it. Entries with an older date do not.')}</p>
-      <div className="inline-form">
-        <input inputMode="decimal" aria-label={t('Bank balance')} placeholder={money(2000000)} value={text}
-          onChange={(e) => { setText(e.target.value); setMessage('') }} />
-        <button className="btn primary">{t('Save')}</button>
-      </div>
-      <p role="status">{message}</p>
-    </form>
   )
 }

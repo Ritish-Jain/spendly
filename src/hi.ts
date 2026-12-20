@@ -22,7 +22,7 @@ export const hi = {
   // Home
   'Quick add, for example chai 20': 'जल्दी जोड़ें, जैसे चाय 20', 'Quick add: chai 20': 'जल्दी जोड़ें: चाय 20', 'Added {amount} in {category}': '{category} में {amount} जोड़ा',
   'Spent in {month}': '{month} में खर्च',
-  'Write your bank balance': 'अपना बैंक बैलेंस लिखें', 'Not the same as your bank? Correct it': 'बैंक से अलग है? ठीक करें', 'Income this month': 'इस महीने की आमदनी', 'You will get': 'आपको मिलेंगे', 'You will give': 'आपको देने हैं',
+  'Add your income, or the money already in your bank': 'अपनी आमदनी, या बैंक में पहले से रखे पैसे जोड़ें', 'Income this month': 'इस महीने की आमदनी', 'You will get': 'आपको मिलेंगे', 'You will give': 'आपको देने हैं',
   'Udhaar dates': 'उधार की तारीख', 'to get': 'लेने हैं', 'to pay': 'देने हैं', 'Category budgets': 'कैटेगरी बजट',
   '{amount} more than {budget}': '{budget} से {amount} ज़्यादा', '{amount} left of {budget}': '{budget} में से {amount} बाकी',
   '{n}% used': '{n}% खर्च', 'You can spend {amount} a day': 'आप रोज़ {amount} खर्च कर सकते हैं',
@@ -71,10 +71,7 @@ export const hi = {
   '{name} has 1 entry, so you cannot delete it.': '{name} में 1 एंट्री है, इसलिए यह नहीं हट सकती।', '{name} has {n} entries, so you cannot delete it.': '{name} में {n} एंट्रियाँ हैं, इसलिए यह नहीं हट सकती।',
 
   // Settings
-  'Back to Home': 'होम पर वापस', 'Bank balance': 'बैंक बैलेंस', 'Balance removed': 'बैलेंस हटा दिया', 'Balance saved': 'बैलेंस सेव हो गया',
-  'Write the amount your bank shows now. After that, every spend, income and udhaar entry changes it. Entries with an older date do not.':
-    'बैंक में अभी जितनी रकम दिख रही है, वह लिखें। उसके बाद हर खर्च, आमदनी और उधार की एंट्री से यह बदलेगा। पुरानी तारीख की एंट्री से नहीं।',
-  'Write an amount, like 20000': 'रकम लिखें, जैसे 20000',
+  'Back to Home': 'होम पर वापस', 'Bank balance': 'बैंक बैलेंस', 
   'What do you want to use?': 'आप क्या इस्तेमाल करना चाहते हैं?', 'Spends, income, bank balance and stats': 'खर्च, आमदनी, बैंक बैलेंस और आँकड़े', 'Money you gave or took': 'दिए या लिए हुए पैसे',
   'Turning one off only hides it. Your entries stay, and come back when you turn it on. One always stays on.': 'बंद करने पर वह सिर्फ़ छिपता है। आपकी एंट्रियाँ रहती हैं और चालू करने पर फिर दिखती हैं। एक हमेशा चालू रहता है।',
   'Light or dark': 'लाइट या डार्क', 'Theme': 'थीम', 'Auto': 'ऑटो', 'Light': 'लाइट', 'Dark': 'डार्क', 'Categories and budgets': 'कैटेगरी और बजट', 'Subcategories, icons, monthly limits': 'सब-कैटेगरी, आइकन, महीने की सीमा',

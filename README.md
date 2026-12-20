@@ -31,7 +31,7 @@ The names and amounts are sample data.
 - Undo after deleting an entry.
 
 **Bank balance and stats**
-- Write your bank balance once. Every spend, income and udhaar entry then changes it, so you can compare it with your bank.
+- A bank balance that is always all income minus all spends.
 - "You can spend ₹X a day" until the month ends, after setting aside the repeat entries still to come.
 - Monthly budgets for categories, with a warning from 80%.
 - Spending by category, day by day against last month, and over six months.
@@ -131,7 +131,7 @@ Dates like 05/12/2026 are read day first, unless the file can only be month firs
 
 ## Current limits
 
-- Spendly does not connect to your bank. The balance matches only when every payment is written in the app, and it can be corrected at any time.
+- Spendly does not connect to your bank. The balance is income minus spends, so it matches only when every one of them is written in the app. Udhaar is not part of it.
 - Data does not sync between devices. To move to a new phone, save a backup and load it there.
 - On iPhone, Safari can delete the data of a site left unopened for 7 days. Adding Spendly to the Home Screen avoids this.
 

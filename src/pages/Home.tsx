@@ -20,6 +20,7 @@ const usedNote = (spent: number, budget: number) => (nearLimit(spent, budget) ? 
 export function Home() {
   const month = thisMonth()
   const categories = useCategories()
+  const [addingIncome, setAddingIncome] = useState(false)
   const data = useLiveQuery(async () => {
     const [both, recent, entries, people, balance, rules, lastBackup] = await Promise.all([
       db.txs.where('date').between(addMonths(month, -1), month + '\uffff').toArray(),
@@ -52,7 +53,7 @@ export function Home() {
   }, [month])
   if (!data || !categories) return null
   const { isNew, both, txs, income, expense, recent, toGet, toPay, dues, balance, soon, bills, backupAge, askBackup } = data
-  const daily = perDay((balance ?? 0) - bills)
+  const daily = perDay(balance - bills)
   const spent = (id: number) => txs.reduce((sum, x) => {
     const c = categories.get(x.categoryId)
     return c?.id === id || c?.parentId === id ? sum + x.amount : sum
@@ -83,13 +84,14 @@ export function Home() {
       <QuickAdd />
 
       <section className="hero">
-        <p>{balance === undefined ? t('Spent in {month}', { month: monthLabel(month, 'name') }) : t('Bank balance')}</p>
-        <strong className="big">{money(balance ?? expense)}</strong>
+        <p>{t('Bank balance')}</p>
+        <strong className="big">{money(balance)}</strong>
         {daily > 0 && <p><b>{t(bills ? 'You can spend {amount} a day, after {bills} of repeat entries' : 'You can spend {amount} a day', { amount: money(daily), bills: money(bills) })}</b></p>}
-        <p><a href="#/settings">{t(balance === undefined ? 'Write your bank balance' : 'Not the same as your bank? Correct it')}</a></p>
-        {balance !== undefined && <p className="hero-foot">{t('Spent in {month}', { month: monthLabel(month, 'name') })} <b>{money(expense)}</b></p>}
+        {balance <= 0 && <button onClick={() => setAddingIncome(true)}>{t('Add your income, or the money already in your bank')}</button>}
+        <p className="hero-foot">{t('Spent in {month}', { month: monthLabel(month, 'name') })} <b>{money(expense)}</b></p>
         <p className="hero-foot">{t('Income this month')} <b>{money(income)}</b></p>
       </section>
+      {addingIncome && <TxSheet draft={{ type: 'income' }} onClose={() => setAddingIncome(false)} />}
       </>}
 
       {prefs.udhaar && <a className="split" href="#/udhaar">
