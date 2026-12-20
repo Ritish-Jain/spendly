@@ -16,7 +16,7 @@ Spendly keeps both in one place. Type `chai 20` and the spend is saved in the ri
 
 | Home | Udhaar with a person | Calendar |
 |:---:|:---:|:---:|
-| <img src="docs/home.png" width="240" alt="Home with the month's spending, budget and udhaar totals"> | <img src="docs/udhaar.png" width="240" alt="A person's balance with every amount given and received"> | <img src="docs/calendar.png" width="240" alt="Calendar with the amount spent on each day"> |
+| <img src="docs/home.png" width="240" alt="Home with the bank balance, the month's spending and udhaar totals"> | <img src="docs/udhaar.png" width="240" alt="A person's balance with every amount given and received"> | <img src="docs/calendar.png" width="240" alt="Calendar with the amount spent on each day"> |
 | **Stats** | **Dark mode** | **Hindi** |
 | <img src="docs/stats.png" width="240" alt="Stats showing spending by category"> | <img src="docs/dark.png" width="240" alt="Home in dark mode"> | <img src="docs/hindi.png" width="240" alt="Home in Hindi"> |
 
@@ -30,9 +30,10 @@ The names and amounts are sample data.
 - Repeat entries for rent, EMI, subscriptions and salary.
 - Undo after deleting an entry.
 
-**Budget and stats**
-- Budgets for the month and for each category, with a warning from 80%.
-- "You can spend ₹X a day", after setting aside the repeat entries still to come this month.
+**Bank balance and stats**
+- Write your bank balance once. Every spend, income and udhaar entry then changes it, so you can compare it with your bank.
+- "You can spend ₹X a day" until the month ends, after setting aside the repeat entries still to come.
+- Monthly budgets for categories, with a warning from 80%.
 - Spending by category, day by day against last month, and over six months.
 
 **Udhaar**
@@ -129,6 +130,7 @@ Dates like 05/12/2026 are read day first, unless the file can only be month firs
 
 ## Current limits
 
+- Spendly does not connect to your bank. The balance matches only when every payment is written in the app, and it can be corrected at any time.
 - Data does not sync between devices. To move to a new phone, save a backup and load it there.
 - On iPhone, Safari can delete the data of a site left unopened for 7 days. Adding Spendly to the Home Screen avoids this.
 

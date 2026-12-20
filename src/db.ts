@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable, type Transaction } from 'dexie'
-import { isDate, isTime, occurrence, today, type Every } from './lib'
+import { isDate, isTime, ledger, occurrence, today, totals, type Every } from './lib'
 import { prefs, setPrefs, t as text } from './prefs'
 
 export type TxType = 'expense' | 'income'
@@ -95,6 +95,24 @@ export const runRecurring = () =>
       await db.txs.bulkAdd(due)
       await db.recurring.update(r.id, { done })
     }
+  })
+
+/** How much every spend, income and udhaar entry dated on or after a day changed the money in the bank. */
+async function movedSince(day: string) {
+  const [txs, entries] = await Promise.all([db.txs.where('date').aboveOrEqual(day).toArray(), db.entries.filter((e) => e.date >= day).toArray()])
+  const { income, expense } = totals(txs)
+  return income - expense - ledger(entries).balance
+}
+/** The bank balance now, or undefined until the person has written it once. */
+export async function bankBalance() {
+  const [start, since] = await Promise.all([db.settings.get('balance'), db.settings.get('balanceDate')])
+  return start && since && start.value + (await movedSince(today(new Date(since.value))))
+}
+/** Older entries are already part of what the bank shows, so only those from today on will change it. */
+export const setBankBalance = (value: number) =>
+  db.transaction('rw', db.settings, db.txs, db.entries, async () => {
+    // Today's entries so far are in the amount too, so they are taken out before they get counted.
+    await db.settings.bulkPut([{ key: 'balance', value: value - (await movedSince(today())) }, { key: 'balanceDate', value: Date.now() }])
   })
 
 const tables = ['categories', 'txs', 'people', 'entries', 'settings', 'recurring'] as const

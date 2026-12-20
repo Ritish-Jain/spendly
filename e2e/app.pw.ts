@@ -155,7 +155,7 @@ check('a deleted spend or udhaar entry can be brought back', async (p) => {
 check('home: spend per day after coming bills, 80% warning, next 7 days', async (p) => {
   await p.clock.setFixedTime('2026-03-22T10:00:00+05:30')
   await seed(p, {
-    settings: [{ key: 'budget', value: 1000000 }],
+    settings: [{ key: 'balance', value: 600000 }, { key: 'balanceDate', value: Date.parse('2026-03-22T09:00:00+05:30') }],
     categories: [{ id: 1, name: 'Food', emoji: '🍽️', type: 'expense', parentId: 0, budget: 500000 }],
     txs: [{ id: 1, type: 'expense', amount: 400000, categoryId: 1, date: '2026-03-02', note: 'party' }],
     recurring: [
@@ -164,17 +164,13 @@ check('home: spend per day after coming bills, 80% warning, next 7 days', async 
     ],
   })
   await p.reload()
-  // 10,000 - 4,000 spent - 1,000 to come, over 22 to 31 March.
+  // 6,000 in the bank - 1,000 to come, over 22 to 31 March.
   await has(p, 'You can spend ₹500 a day, after ₹1,000 of repeat entries')
   await has(p, 'Next 7 days')
   await has(p, 'room')
   assert.ok(!(await text(p)).includes('later'))
   await has(p, '₹1,000 left of ₹5,000 · 80% used')
-  assert.equal(await p.locator('.hero .meter.near').count(), 0)
-  await seed(p, { txs: [{ id: 2, type: 'expense', amount: 450000, categoryId: 6, date: '2026-03-03', note: '' }] })
-  await p.reload()
-  await has(p, '₹1,500 left of ₹10,000 budget · 85% used')
-  await p.locator('.hero .meter.near').waitFor()
+  await p.locator('.budgets .meter.near').waitFor()
 })
 check('home asks for a backup when there is none or it is old', async (p) => {
   await p.clock.setFixedTime('2026-03-01T10:00:00+05:30')
@@ -320,22 +316,80 @@ check('udhaar does not touch spending', async (p) => {
   await has(p, 'You will get ₹5,000')
   assert.equal(await p.locator('.big').innerText(), '₹100')
 })
-check('budget over, change, remove', async (p) => {
-  await go(p, '#/settings')
-  const f = p.getByLabel('Monthly budget'),
-    s = p.locator('form.card').getByRole('button')
-  await f.fill('100')
-  await s.click()
-  await has(p, 'Budget saved')
-  await addTx(p, '150', 'Food')
+check('bank balance follows every entry, and can be corrected or removed', async (p) => {
+  const big = async (v) => { await go(p, '#/'); await p.locator('.big', { hasText: v }).waitFor(); assert.equal(await p.locator('.big').innerText(), v) }
+  const set = async (v, says) => {
+    await go(p, '#/settings')
+    await p.getByLabel('Bank balance').fill(v)
+    await p.locator('form.card').getByRole('button').click()
+    await has(p, says)
+  }
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d) }
+  // What was written before is already part of the bank's amount.
+  await addTx(p, '100', 'Food', 'before')
+  await set('abc', 'Write an amount')
+  await set('8000.50', 'Balance saved')
+  await big('₹8,000.50')
+  await addTx(p, '500.25', 'Food', 'lunch')
+  await big('₹7,500.25')
+  await addTx(p, '1000', 'Salary', '', 'Income')
+  await big('₹8,500.25')
+  await addPerson(p, 'Rahul', '2000')
+  await big('₹6,500.25')
+  await go(p, '#/udhaar/1')
+  await p.getByRole('button', { name: 'I received' }).click()
+  await D(p).locator('.amount-field input').fill('500')
+  await save(p)
+  await closed(p)
+  await big('₹7,000.25')
+  // An older entry written late changes nothing; changing or deleting a counted one does.
+  await seed(p, { txs: [{ type: 'expense', amount: 99900, categoryId: 1, date: day(-1), note: 'old' }] })
+  await p.reload()
+  await big('₹7,000.25')
+  await p.locator('.row', { hasText: 'lunch' }).click()
+  await D(p).locator('.amount-field input').fill('600.25')
+  await save(p)
+  await closed(p)
+  await big('₹6,900.25')
+  await p.locator('.row', { hasText: 'lunch' }).click()
+  await D(p).getByRole('button', { name: 'Delete' }).click()
+  await closed(p)
+  await big('₹7,500.50')
+  await p.locator('.undo button').click()
+  await big('₹6,900.25')
+  // Correcting it starts again from the bank's amount. An empty account is fine, and so is going below.
+  await set('0', 'Balance saved')
+  await big('₹0')
+  await addTx(p, '50', 'Food')
+  await big('-₹50')
+  assert.ok(!(await text(p)).includes('You can spend'))
+  await set('', 'Balance removed')
   await go(p, '#/')
-  await has(p, '₹50 more than your ₹100')
+  await has(p, 'Write your bank balance')
+})
+check('bank balance carries on after a new day and after a backup is loaded', async (p) => {
+  await p.clock.setFixedTime('2026-03-31T23:00:00+05:30')
   await go(p, '#/settings')
-  await f.fill('')
-  await s.click()
-  await has(p, 'Budget removed')
+  await p.getByLabel('Bank balance').fill('5000')
+  await p.locator('form.card').getByRole('button').click()
+  await has(p, 'Balance saved')
+  await p.clock.setFixedTime('2026-04-02T09:00:00+05:30')
+  await p.reload()
+  await addTx(p, '1200', 'Food')
   await go(p, '#/')
-  await has(p, 'Set a monthly budget')
+  // 3,800 over the 29 days from 2 to 30 April.
+  await has(p, 'You can spend ₹131 a day')
+  await go(p, '#/settings')
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save backup' }).click()])
+  const buffer = readFileSync(await dl.path())
+  await addTx(p, '800', 'Food')
+  await go(p, '#/')
+  await has(p, 'Bank balance ₹3,000')
+  await go(p, '#/settings')
+  await p.locator('[type=file][accept^=".json"]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer })
+  await has(p, 'Backup loaded')
+  await go(p, '#/')
+  await has(p, 'Bank balance ₹3,800')
 })
 check('categories: add, subcategory, use, blocked delete, free delete', async (p) => {
   await go(p, '#/categories')
@@ -500,7 +554,7 @@ check('sheet closes by Escape, backdrop and X', async (p) => {
 })
 const big = async (p) => {
   await seed(p, {
-    settings: [{ key: 'budget', value: 999999999900 }],
+    settings: [{ key: 'balance', value: 999999999999 }, { key: 'balanceDate', value: Date.now() }],
     txs: [
       {
         type: 'expense',
@@ -914,7 +968,7 @@ check('data from the first version survives the upgrade', async (p) => {
   await p.goto('/')
   await has(p, 'You will get ₹5,000')
   await has(p, 'bike')
-  await has(p, 'of ₹20,000 budget')
+  await has(p, 'Write your bank balance')
   await go(p, '#/categories')
   await has(p, 'Chai & snacks, Restaurant')
   // Their own "Petrol" stays as it was and is not made a second time under Travel.
@@ -1138,9 +1192,9 @@ check('a backup brings back the currency and language', async (p) => {
   const buffer = readFileSync(await dl.path())
   await p.evaluate(() => localStorage.clear())
   await p.reload()
-  await has(p, 'Monthly budget')
+  await has(p, 'Bank balance')
   await p.locator('[type=file][accept^=".json"]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer })
-  await has(p, 'महीने का बजट')
+  await has(p, 'बैंक बैलेंस')
   await go(p, '#/')
   await has(p, '£0')
 })
@@ -1178,7 +1232,7 @@ check(
     await addPerson(p, 'राहुल', '5000', 'I gave', '9876543210')
     await addTx(p, '100', 'Food', 'चाय')
     await seed(p, {
-      settings: [{ key: 'budget', value: 10000000 }, { key: 'lastBackup', value: Date.now() - 20 * 86_400_000 }],
+      settings: [{ key: 'balance', value: 10000000 }, { key: 'balanceDate', value: Date.now() }, { key: 'lastBackup', value: Date.now() - 20 * 86_400_000 }],
       recurring: [{ id: 1, type: 'expense', amount: 5000, categoryId: 6, note: '', every: 'week', start: await day(3), done: 0 }],
     })
     await language('हिन्दी')

@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, parseBackup, restoreBackup } from '../db'
+import { bankBalance, db, parseBackup, restoreBackup, setBankBalance } from '../db'
 import { download, saveBackup } from '../files'
 import { amountText, money, newestFirst, parseAmount, today, fullDate } from '../lib'
 import { readCsvFile, parseCsv, type Parsed } from '../csv'
@@ -29,7 +29,7 @@ const reportLink = () => `https://github.com/Ritish-Jain/spendly/issues/new?titl
   `${t('What went wrong?')}\n\n\n${t('What did you press before that?')}\n\n\n---\n${navigator.userAgent}`)}`
 
 export function Settings() {
-  const budget = useLiveQuery(async () => (await db.settings.get('budget'))?.value ?? 0)
+  const bank = useLiveQuery(async () => ({ balance: await bankBalance() }))
   const [theme, setTheme] = useState(localStorage.getItem('theme') ?? 'auto')
   const [message, setMessage] = useState('')
 
@@ -60,7 +60,7 @@ export function Settings() {
         <a className="icon-btn" href="#/" aria-label={t('Back to Home')}><Icon name="left" /></a>
         <h1>{t('Settings')}</h1>
       </header>
-      {budget !== undefined && <BudgetForm initial={budget} />}
+      {bank && <BalanceForm initial={bank.balance} />}
       <section className="card">
         <h2>{t('Light or dark')}</h2>
         <Segmented label={t('Theme')} value={theme} onChange={changeTheme} options={[['auto', t('Auto')], ['light', t('Light')], ['dark', t('Dark')]]} />
@@ -134,25 +134,26 @@ function ImportCard() {
   )
 }
 
-function BudgetForm({ initial }: { initial: number }) {
-  const [text, setText] = useState(initial ? amountText(initial) : '')
+function BalanceForm({ initial }: { initial?: number }) {
+  const [text, setText] = useState(initial === undefined ? '' : amountText(initial))
   const [message, setMessage] = useState('')
-  const save = async () => {
+  const onSubmit = useSubmit(async () => {
     if (!text.trim()) {
-      await db.settings.delete('budget')
-      return setMessage(t('Budget removed'))
+      await db.settings.bulkDelete(['balance', 'balanceDate'])
+      return setMessage(t('Balance removed'))
     }
-    const value = parseAmount(text)
-    if (!value) return setMessage(t('Write an amount, like 20000'))
-    await db.settings.put({ key: 'budget', value })
-    setMessage(t('Budget saved'))
-  }
-  const onSubmit = useSubmit(save)
+    // An account can be empty, which parseAmount does not accept.
+    const value = Number(text) === 0 ? 0 : parseAmount(text)
+    if (value === null) return setMessage(t('Write an amount, like 20000'))
+    await setBankBalance(value)
+    setMessage(t('Balance saved'))
+  })
   return (
     <form className="card" onSubmit={onSubmit}>
-      <h2>{t('Monthly budget')}</h2>
+      <h2>{t('Bank balance')}</h2>
+      <p>{t('Write the amount your bank shows now. After that, every spend, income and udhaar entry changes it. Entries with an older date do not.')}</p>
       <div className="inline-form">
-        <input inputMode="decimal" aria-label={t('Monthly budget')} placeholder={money(2000000)} value={text}
+        <input inputMode="decimal" aria-label={t('Bank balance')} placeholder={money(2000000)} value={text}
           onChange={(e) => { setText(e.target.value); setMessage('') }} />
         <button className="btn primary">{t('Save')}</button>
       </div>

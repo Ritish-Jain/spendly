@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Tx } from '../db'
+import { bankBalance, db, type Tx } from '../db'
 import { saveBackup } from '../files'
 import { addMonths, dayLabel, dueLabel, ledger, money, monthEnd, monthLabel, newestFirst, openDue, perDay, thisMonth, today, daysBetween, totals, upcoming } from '../lib'
 import { guessCategory, parseQuick } from '../quick'
@@ -21,12 +21,12 @@ export function Home() {
   const month = thisMonth()
   const categories = useCategories()
   const data = useLiveQuery(async () => {
-    const [both, recent, entries, people, budget, rules, lastBackup] = await Promise.all([
+    const [both, recent, entries, people, balance, rules, lastBackup] = await Promise.all([
       db.txs.where('date').between(addMonths(month, -1), month + '\uffff').toArray(),
       db.txs.orderBy('date').reverse().limit(50).toArray(),
       db.entries.toArray(),
       db.people.toArray(),
-      db.settings.get('budget'),
+      bankBalance(),
       db.recurring.toArray(),
       db.settings.get('lastBackup'),
     ])
@@ -48,12 +48,11 @@ export function Home() {
     // A new app gets a few entries in before it asks.
     const backupAge = lastBackup ? daysBetween(today(new Date(lastBackup.value)), today()) : undefined
     const askBackup = backupAge === undefined ? recent.length + entries.length >= 10 : backupAge >= 14
-    return { isNew: !recent.length && !people.length, soon, bills, backupAge, askBackup, both, txs, ...totals(txs), recent: recent.sort(newestFirst).slice(0, 6), toGet, toPay, dues, budget: budget?.value ?? 0 }
+    return { isNew: !recent.length && !people.length, soon, bills, backupAge, askBackup, both, txs, ...totals(txs), recent: recent.sort(newestFirst).slice(0, 6), toGet, toPay, dues, balance }
   }, [month])
   if (!data || !categories) return null
-  const { isNew, both, txs, income, expense, recent, toGet, toPay, dues, budget, soon, bills, backupAge, askBackup } = data
-  const left = budget - expense
-  const daily = perDay(left - bills)
+  const { isNew, both, txs, income, expense, recent, toGet, toPay, dues, balance, soon, bills, backupAge, askBackup } = data
+  const daily = perDay((balance ?? 0) - bills)
   const spent = (id: number) => txs.reduce((sum, x) => {
     const c = categories.get(x.categoryId)
     return c?.id === id || c?.parentId === id ? sum + x.amount : sum
@@ -83,15 +82,11 @@ export function Home() {
       <QuickAdd />
 
       <section className="hero">
-        <p>{t('Spent in {month}', { month: monthLabel(month, 'name') })}</p>
-        <strong className="big">{money(expense)}</strong>
-        {budget > 0 ? (
-          <>
-            <Meter spent={expense} budget={budget} />
-            <p>{t(left >= 0 ? '{amount} left of {budget} budget' : '{amount} more than your {budget} budget', { amount: money(Math.abs(left)), budget: money(budget) })}{usedNote(expense, budget)}</p>
-            {daily > 0 && <p><b>{t(bills ? 'You can spend {amount} a day, after {bills} of repeat entries' : 'You can spend {amount} a day', { amount: money(daily), bills: money(bills) })}</b></p>}
-          </>
-        ) : <p><a href="#/settings">{t('Set a monthly budget')}</a></p>}
+        <p>{balance === undefined ? t('Spent in {month}', { month: monthLabel(month, 'name') }) : t('Bank balance')}</p>
+        <strong className="big">{money(balance ?? expense)}</strong>
+        {daily > 0 && <p><b>{t(bills ? 'You can spend {amount} a day, after {bills} of repeat entries' : 'You can spend {amount} a day', { amount: money(daily), bills: money(bills) })}</b></p>}
+        <p><a href="#/settings">{t(balance === undefined ? 'Write your bank balance' : 'Not the same as your bank? Correct it')}</a></p>
+        {balance !== undefined && <p className="hero-foot">{t('Spent in {month}', { month: monthLabel(month, 'name') })} <b>{money(expense)}</b></p>}
         <p className="hero-foot">{t('Income this month')} <b>{money(income)}</b></p>
       </section>
 
