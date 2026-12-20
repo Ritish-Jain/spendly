@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Tx } from '../db'
-import { addMonths, dueLabel, ledger, money, monthLabel, newestFirst, openDue, thisMonth, today, daysBetween, totals } from '../lib'
+import { saveBackup } from '../files'
+import { addMonths, dayLabel, dueLabel, ledger, money, monthEnd, monthLabel, newestFirst, openDue, perDay, thisMonth, today, daysBetween, totals, upcoming } from '../lib'
 import { guessCategory, parseQuick } from '../quick'
 import { categoryName, t } from '../prefs'
 import { categoryPath, noteHistory, TxList, TxSheet, useCategories } from '../TxSheet'
@@ -9,16 +10,25 @@ import { CategoryBadge, Icon } from '../icons'
 import { SpendLine } from '../SpendLine'
 import { Empty, useSubmit } from '../ui'
 
+const nearLimit = (spent: number, budget: number) => spent <= budget && spent >= budget * 0.8
+function Meter({ spent, budget }: { spent: number; budget: number }) {
+  return <div className={spent > budget ? 'meter over' : nearLimit(spent, budget) ? 'meter near' : 'meter'}><i style={{ width: `${Math.min(100, (spent / budget) * 100)}%` }} /></div>
+}
+/** " · 85% used" once a budget is nearly finished. */
+const usedNote = (spent: number, budget: number) => (nearLimit(spent, budget) ? ` · ${t('{n}% used', { n: Math.floor((spent / budget) * 100) })}` : '')
+
 export function Home() {
   const month = thisMonth()
   const categories = useCategories()
   const data = useLiveQuery(async () => {
-    const [both, recent, entries, people, budget] = await Promise.all([
+    const [both, recent, entries, people, budget, rules, lastBackup] = await Promise.all([
       db.txs.where('date').between(addMonths(month, -1), month + '\uffff').toArray(),
       db.txs.orderBy('date').reverse().limit(50).toArray(),
       db.entries.toArray(),
       db.people.toArray(),
       db.settings.get('budget'),
+      db.recurring.toArray(),
+      db.settings.get('lastBackup'),
     ])
     const txs = both.filter((x) => x.date.startsWith(month))
     const byPerson = Map.groupBy(entries, (e) => e.personId)
@@ -32,11 +42,18 @@ export function Home() {
       if (due && daysBetween(today(), due.due) <= 7) dues.push({ ...p, ...due, balance })
     }
     dues.sort((a, b) => a.due.localeCompare(b.due))
-    return { both, txs, ...totals(txs), recent: recent.sort(newestFirst).slice(0, 6), toGet, toPay, dues, budget: budget?.value ?? 0 }
+    const now = new Date()
+    const soon = upcoming(rules, today(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7)))
+    const bills = totals(upcoming(rules, monthEnd())).expense
+    // A new app gets a few entries in before it asks.
+    const backupAge = lastBackup ? daysBetween(today(new Date(lastBackup.value)), today()) : undefined
+    const askBackup = backupAge === undefined ? recent.length + entries.length >= 10 : backupAge >= 14
+    return { soon, bills, backupAge, askBackup, both, txs, ...totals(txs), recent: recent.sort(newestFirst).slice(0, 6), toGet, toPay, dues, budget: budget?.value ?? 0 }
   }, [month])
   if (!data || !categories) return null
-  const { both, txs, income, expense, recent, toGet, toPay, dues, budget } = data
+  const { both, txs, income, expense, recent, toGet, toPay, dues, budget, soon, bills, backupAge, askBackup } = data
   const left = budget - expense
+  const daily = perDay(left - bills)
   const spent = (id: number) => txs.reduce((sum, x) => {
     const c = categories.get(x.categoryId)
     return c?.id === id || c?.parentId === id ? sum + x.amount : sum
@@ -58,8 +75,9 @@ export function Home() {
         <strong className="big">{money(expense)}</strong>
         {budget > 0 ? (
           <>
-            <div className={left < 0 ? 'meter over' : 'meter'}><i style={{ width: `${Math.min(100, (expense / budget) * 100)}%` }} /></div>
-            <p>{t(left >= 0 ? '{amount} left of {budget} budget' : '{amount} more than your {budget} budget', { amount: money(Math.abs(left)), budget: money(budget) })}</p>
+            <Meter spent={expense} budget={budget} />
+            <p>{t(left >= 0 ? '{amount} left of {budget} budget' : '{amount} more than your {budget} budget', { amount: money(Math.abs(left)), budget: money(budget) })}{usedNote(expense, budget)}</p>
+            {daily > 0 && <p><b>{t(bills ? 'You can spend {amount} a day, after {bills} of repeat entries' : 'You can spend {amount} a day', { amount: money(daily), bills: money(bills) })}</b></p>}
           </>
         ) : <p><a href="#/settings">{t('Set a monthly budget')}</a></p>}
         <p className="hero-foot">{t('Income this month')} <b>{money(income)}</b></p>
@@ -70,6 +88,13 @@ export function Home() {
         <span><small>{t('You will give')}</small><b className="out">{money(toPay)}</b></span>
         <Icon name="right" />
       </a>
+
+      {askBackup && (
+        <section className="card backup">
+          <p><b>{backupAge === undefined ? t('You have not saved a backup yet') : t('Last backup: {n} days ago', { n: backupAge })}</b> {t('Your data is only on this device.')}</p>
+          <button className="btn small" onClick={saveBackup}>{t('Save backup')}</button>
+        </section>
+      )}
 
       {dues.length > 0 && <>
         <div className="section-head"><h2>{t('Udhaar dates')}</h2></div>
@@ -85,6 +110,21 @@ export function Home() {
         </ul>
       </>}
 
+      {soon.length > 0 && <>
+        <div className="section-head"><h2>{t('Next 7 days')}</h2></div>
+        <ul className="rows">
+          {soon.map((r) => (
+            <li key={`${r.id} ${r.date}`}>
+              <a className="row" href="#/recurring">
+                <CategoryBadge category={categories.get(r.categoryId)} />
+                <span className="row-main"><b>{r.note || categoryName(categories.get(r.categoryId)?.name ?? '')}</b><small>{dayLabel(r.date)}</small></span>
+                <span className={r.type === 'income' ? 'num in' : 'num'}>{r.type === 'income' ? '+' : '−'}{money(r.amount)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </>}
+
       {budgets.length > 0 && <>
         <div className="section-head"><h2>{t('Category budgets')}</h2><a href="#/categories">{t('Edit')}</a></div>
         <ul className="card budgets">
@@ -93,9 +133,9 @@ export function Home() {
               <CategoryBadge category={c} />
               <b>{categoryName(c.name)}</b>
               <small className={c.spent > c.budget ? 'out' : undefined}>
-                {t(c.spent > c.budget ? '{amount} more than {budget}' : '{amount} left of {budget}', { amount: money(Math.abs(c.budget - c.spent)), budget: money(c.budget) })}
+                {t(c.spent > c.budget ? '{amount} more than {budget}' : '{amount} left of {budget}', { amount: money(Math.abs(c.budget - c.spent)), budget: money(c.budget) })}{usedNote(c.spent, c.budget)}
               </small>
-              <div className={c.spent > c.budget ? 'meter over' : 'meter'}><i style={{ width: `${Math.min(100, (c.spent / c.budget) * 100)}%` }} /></div>
+              <Meter spent={c.spent} budget={c.budget} />
             </li>
           ))}
         </ul>

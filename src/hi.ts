@@ -25,6 +25,10 @@ export const hi = {
   'Set a monthly budget': 'महीने का बजट तय करें', 'Income this month': 'इस महीने की आमदनी', 'You will get': 'आपको मिलेंगे', 'You will give': 'आपको देने हैं',
   'Udhaar dates': 'उधार की तारीख', 'to get': 'लेने हैं', 'to pay': 'देने हैं', 'Category budgets': 'कैटेगरी बजट',
   '{amount} more than {budget}': '{budget} से {amount} ज़्यादा', '{amount} left of {budget}': '{budget} में से {amount} बाकी',
+  '{n}% used': '{n}% खर्च', 'You can spend {amount} a day': 'आप रोज़ {amount} खर्च कर सकते हैं',
+  'You can spend {amount} a day, after {bills} of repeat entries': '{bills} की दोहराने वाली एंट्रियों के बाद, आप रोज़ {amount} खर्च कर सकते हैं',
+  'Next 7 days': 'अगले 7 दिन', 'You have not saved a backup yet': 'आपने अभी तक बैकअप सेव नहीं किया', 'Last backup: {n} days ago': 'पिछला बैकअप: {n} दिन पहले',
+  'Your data is only on this device.': 'आपका हिसाब सिर्फ़ इसी डिवाइस पर है।',
   'Recent': 'हाल के', 'See all': 'सब देखें', 'No spends yet': 'अभी कोई खर्च नहीं', 'Write “chai 20” above, or press + to add your first spend.': 'ऊपर “चाय 20” लिखें, या पहला खर्च जोड़ने के लिए + दबाएँ।',
 
   // Stats
@@ -45,7 +49,7 @@ export const hi = {
   'Add a person. Write how much you gave and how much came back. Spendly counts what is left.': 'व्यक्ति जोड़ें, फिर लिखें कि कितना दिया और कितना वापस आया। बाकी का हिसाब अपने आप हो जाएगा।',
   'Delete {name} and all their entries? You cannot get them back.': '{name} और उनका पूरा हिसाब हटाएँ? यह वापस नहीं आएगा।',
   'Phone (optional, for WhatsApp reminders)': 'फ़ोन (ज़रूरी नहीं, WhatsApp पर याद दिलाने के लिए)', 'Gave or received': 'दिए या मिले', 'They return by': 'वे कब तक लौटाएँगे', 'You return by': 'आप कब तक लौटाएँगे',
-  'Edit entry': 'एंट्री बदलें', 'Delete this entry?': 'यह एंट्री हटाएँ?', 'This person was deleted': 'यह व्यक्ति हटा दिया गया है', 'Back to Udhaar': 'उधार पर वापस',
+  'Edit entry': 'एंट्री बदलें', 'Entry deleted': 'एंट्री हटा दी', 'Undo': 'वापस लाएँ', 'This person was deleted': 'यह व्यक्ति हटा दिया गया है', 'Back to Udhaar': 'उधार पर वापस',
   'All clear': 'हिसाब साफ़', '{amount} is {when}': '{amount} · {when}', 'Next payment: {when}': 'अगला भुगतान: {when}',
   'Clear full amount': 'पूरा हिसाब साफ़ करें', 'Remind on WhatsApp': 'WhatsApp पर याद दिलाएँ', 'History': 'पुराना हिसाब', 'Share statement': 'हिसाब भेजें',
   'Return by {date}': '{date} तक लौटाना है', 'to give {amount}': 'आपको देने थे {amount}', 'balance {amount}': 'बाकी {amount}', 'No entries yet': 'अभी कोई एंट्री नहीं',

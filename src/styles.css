@@ -66,6 +66,7 @@ main {
 .meter { height: 8px; border-radius: 4px; background: #ffffff33; overflow: hidden; margin-top: 4px; }
 .meter i { display: block; height: 100%; border-radius: 4px; background: var(--hero-bar); }
 .meter.over i { background: var(--hero-warn); }
+.meter.near i { background: #ffd36b; }
 .pair-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 4px; }
 .pair-values dd { font-weight: 650; font-size: 1.1rem; }
 
@@ -233,6 +234,13 @@ small.out { color: var(--bad); font-weight: 600; }
 .card .meter { background: var(--sunk); }
 .card .meter i { background: var(--c-income); }
 .card .meter.over i { background: var(--bad); }
+.card .meter.near i { background: light-dark(#a86c00, #e8b04a); }
+.card.backup { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.card.backup b { color: var(--ink); display: block; }
+.undo { position: fixed; z-index: 1; inset: auto 16px calc(80px + env(safe-area-inset-bottom)); max-width: 528px; margin: auto; display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 4px 16px; border-radius: 14px; background: var(--ink); color: var(--bg); }
+.undo:empty { visibility: hidden; }
+.undo button { min-height: 44px; padding: 0 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.undo :focus-visible { outline-color: currentColor; }
 .bars .sub-lines { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; }
 
 .calendar { padding: 12px 8px; gap: 6px; }

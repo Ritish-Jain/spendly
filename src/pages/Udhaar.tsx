@@ -5,7 +5,7 @@ import { shareOrDownload } from '../files'
 import { statementFiles } from '../statement'
 import { dayLabel, dueLabel, fullDate, ledger, openDue, money, whatsappLink, withRunningBalance } from '../lib'
 import { Icon } from '../icons'
-import { Empty, Segmented, Sheet, useMoneyFields, useSubmit } from '../ui'
+import { Empty, offerUndo, Segmented, Sheet, useMoneyFields, useSubmit } from '../ui'
 import { t } from '../prefs'
 
 type Direction = Entry['type']
@@ -136,9 +136,11 @@ function EntrySheet({ person, draft, balance, onClose }: { person: Person; draft
   }
   const onSubmit = useSubmit(save)
   const remove = async () => {
-    if (!confirm(t('Delete this entry?'))) return
+    // The entry on screen also carries its running balance, so the stored one is what comes back.
+    const stored = await db.entries.get(entry!.id)
     await db.entries.delete(entry!.id)
     onClose()
+    if (stored) offerUndo(() => db.entries.add(stored))
   }
   return (
     <Sheet title={entry ? t('Edit entry') : person.name} onClose={onClose}>

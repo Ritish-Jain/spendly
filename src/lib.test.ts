@@ -3,7 +3,7 @@ import type { Category } from './db'
 import { parseCsv, readAmount, readDate, readTime, splitCsv } from './csv'
 import { hi } from './hi'
 import { currencies, regionDefaults, regions, setPrefs, t } from './prefs'
-import { addMonths, daysBetween, dueLabel, dayLabel, formatDate, formatTime, isDate, ledger, money, occurrence, openDue, parseAmount, runningSpend, shortMoney, symbol, today, whatsappLink, withRunningBalance } from './lib'
+import { addMonths, daysBetween, dueLabel, dayLabel, formatDate, formatTime, isDate, ledger, money, occurrence, openDue, parseAmount, perDay, runningSpend, shortMoney, symbol, today, upcoming, whatsappLink, withRunningBalance } from './lib'
 import { guessCategory, parseQuick, starterName, starterSub } from './quick'
 
 describe('parseAmount', () => {
@@ -73,6 +73,19 @@ describe('recurring dates', () => {
     expect(occurrence('2028-02-29', 'year', 1)).toBe('2029-02-28')
     expect(occurrence('2028-02-29', 'year', 4)).toBe('2032-02-29')
   })
+})
+
+it('lists repeat entries still to come, soonest first', () => {
+  const rules = [{ id: 1, start: '2026-01-31', every: 'month' as const, done: 1 }, { id: 2, start: '2026-02-20', every: 'week' as const, done: 0 }]
+  expect(upcoming(rules, '2026-02-28').map((r) => [r.id, r.date])).toEqual([[2, '2026-02-20'], [2, '2026-02-27'], [1, '2026-02-28']])
+  expect(upcoming(rules, '2026-02-19')).toEqual([])
+})
+
+it('shares what is left over the days left, today included', () => {
+  expect(perDay(100000, '2026-02-19')).toBe(10000)
+  expect(perDay(100000, '2026-12-31')).toBe(100000)
+  expect(perDay(100099, '2026-02-26')).toBe(33300)
+  expect(perDay(-500, '2026-02-26')).toBeLessThan(0)
 })
 
 describe('due dates', () => {

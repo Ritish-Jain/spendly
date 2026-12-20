@@ -118,6 +118,34 @@ export function useSubmit(save: () => Promise<boolean | void>) {
   }
 }
 
+const UNDO = 'spendly-undo'
+/** Shows "Entry deleted" with an Undo button that puts it back. */
+export const offerUndo = (undo: () => Promise<unknown>) => dispatchEvent(new CustomEvent(UNDO, { detail: undo }))
+
+export function UndoBar() {
+  // In an object, because a bare function given to setState would be called.
+  const [offer, setOffer] = useState<{ undo: () => Promise<unknown> }>()
+  useEffect(() => {
+    const show = (e: Event) => setOffer({ undo: (e as CustomEvent).detail })
+    addEventListener(UNDO, show)
+    return () => removeEventListener(UNDO, show)
+  }, [])
+  useEffect(() => {
+    if (!offer) return
+    const timer = setTimeout(() => setOffer(undefined), 10_000)
+    return () => clearTimeout(timer)
+  }, [offer])
+  const press = async () => {
+    setOffer(undefined)
+    try { await offer!.undo() } catch { alert(t('Could not save. Please try again.')) }
+  }
+  return (
+    <div className="undo" role="status">
+      {offer && <><span>{t('Entry deleted')}</span><button type="button" onClick={press}>{t('Undo')}</button></>}
+    </div>
+  )
+}
+
 export const Empty = ({ title, children }: { title: string; children?: ReactNode }) => (
   <div className="empty"><strong>{title}</strong>{children}</div>
 )

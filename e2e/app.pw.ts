@@ -123,6 +123,82 @@ check('add, edit, delete transaction', async (p) => {
   await closed(p)
   await has(p, 'No spends yet')
 })
+check('a deleted spend or udhaar entry can be brought back', async (p) => {
+  await addTx(p, '75', 'Food', 'tea')
+  const before = await rows(p, 'txs')
+  const undo = p.locator('.undo button')
+  const remove = async () => {
+    await p.locator('.row', { hasText: '₹75' }).first().click()
+    await D(p).getByRole('button', { name: 'Delete' }).click()
+    await closed(p)
+    await has(p, 'Entry deleted')
+  }
+  await remove()
+  assert.equal(await count(p, 'txs'), 0)
+  await undo.click()
+  await has(p, '₹75')
+  await undo.waitFor({ state: 'detached' })
+  assert.deepEqual(await rows(p, 'txs'), before)
+  // The offer ends when the page changes.
+  await remove()
+  await go(p, '#/stats')
+  await undo.waitFor({ state: 'detached' })
+
+  await addPerson(p, 'Rahul', '75')
+  const entry = await rows(p, 'entries')
+  await remove()
+  assert.equal(await count(p, 'entries'), 0)
+  await undo.click()
+  await has(p, 'You will get ₹75')
+  assert.deepEqual(await rows(p, 'entries'), entry)
+})
+check('home: spend per day after coming bills, 80% warning, next 7 days', async (p) => {
+  await p.clock.setFixedTime('2026-03-22T10:00:00+05:30')
+  await seed(p, {
+    settings: [{ key: 'budget', value: 1000000 }],
+    categories: [{ id: 1, name: 'Food', emoji: '🍽️', type: 'expense', parentId: 0, budget: 500000 }],
+    txs: [{ id: 1, type: 'expense', amount: 400000, categoryId: 1, date: '2026-03-02', note: 'party' }],
+    recurring: [
+      { id: 1, type: 'expense', amount: 100000, categoryId: 6, note: 'room', every: 'month', start: '2026-03-25', done: 0 },
+      { id: 2, type: 'expense', amount: 20000, categoryId: 8, note: 'later', every: 'month', start: '2026-04-20', done: 0 },
+    ],
+  })
+  await p.reload()
+  // 10,000 - 4,000 spent - 1,000 to come, over 22 to 31 March.
+  await has(p, 'You can spend ₹500 a day, after ₹1,000 of repeat entries')
+  await has(p, 'Next 7 days')
+  await has(p, 'room')
+  assert.ok(!(await text(p)).includes('later'))
+  await has(p, '₹1,000 left of ₹5,000 · 80% used')
+  assert.equal(await p.locator('.hero .meter.near').count(), 0)
+  await seed(p, { txs: [{ id: 2, type: 'expense', amount: 450000, categoryId: 6, date: '2026-03-03', note: '' }] })
+  await p.reload()
+  await has(p, '₹1,500 left of ₹10,000 budget · 85% used')
+  await p.locator('.hero .meter.near').waitFor()
+})
+check('home asks for a backup when there is none or it is old', async (p) => {
+  await p.clock.setFixedTime('2026-03-01T10:00:00+05:30')
+  const tx = (id) => ({ id, type: 'expense', amount: 100, categoryId: 1, date: '2026-03-01', note: '' })
+  await seed(p, { txs: Array.from({ length: 9 }, (_, i) => tx(i + 1)) })
+  await p.reload()
+  await has(p, 'Recent')
+  assert.equal(await p.locator('.backup').count(), 0)
+  await seed(p, { txs: [tx(10)] })
+  await p.reload()
+  await has(p, 'You have not saved a backup yet')
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Save backup' }).click()])
+  const file = JSON.parse(readFileSync(await dl.path(), 'utf8'))
+  assert.equal(file.txs.length, 10)
+  assert.ok(file.settings.some((s) => s.key === 'lastBackup'))
+  await p.locator('.backup').waitFor({ state: 'detached' })
+  await p.clock.setFixedTime('2026-03-14T10:00:00+05:30')
+  await p.reload()
+  await has(p, 'Recent')
+  assert.equal(await p.locator('.backup').count(), 0)
+  await p.clock.setFixedTime('2026-03-15T10:00:00+05:30')
+  await p.reload()
+  await has(p, 'Last backup: 14 days ago')
+})
 check('changing expense to income needs a new category', async (p) => {
   await addTx(p, '100', 'Food')
   await p.locator('.row').first().click()
@@ -1062,6 +1138,10 @@ check(
     const day = (n) => p.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA') }, n)
     await addPerson(p, 'राहुल', '5000', 'I gave', '9876543210')
     await addTx(p, '100', 'Food', 'चाय')
+    await seed(p, {
+      settings: [{ key: 'budget', value: 10000000 }, { key: 'lastBackup', value: Date.now() - 20 * 86_400_000 }],
+      recurring: [{ id: 1, type: 'expense', amount: 5000, categoryId: 6, note: '', every: 'week', start: await day(3), done: 0 }],
+    })
     await go(p, '#/region')
     await p.getByRole('button', { name: 'हिन्दी' }).click()
     assert.equal(await p.evaluate(() => document.documentElement.lang), 'hi')

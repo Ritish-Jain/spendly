@@ -101,8 +101,10 @@ const tables = ['categories', 'txs', 'people', 'entries', 'settings', 'recurring
 /** prefs: currency and formats, so amounts come back in the currency they were saved in. Older files have none. */
 type Backup = { app: 'spendly'; version: 2; prefs?: unknown } & Record<(typeof tables)[number], unknown[]>
 
+/** Also notes when it was made, inside the file too, so a restored app knows how old its backup is. */
 export async function exportBackup(): Promise<string> {
-  return db.transaction('r', db.tables, async () => {
+  return db.transaction('rw', db.tables, async () => {
+    await db.settings.put({ key: 'lastBackup', value: Date.now() })
     const out: Record<string, unknown> = { app: 'spendly', version: 2, prefs }
     for (const t of tables) out[t] = await db.table(t).toArray()
     return JSON.stringify(out)

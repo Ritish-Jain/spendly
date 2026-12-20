@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, exportBackup, parseBackup, restoreBackup } from '../db'
-import { download } from '../files'
+import { db, parseBackup, restoreBackup } from '../db'
+import { download, saveBackup } from '../files'
 import { amountText, money, newestFirst, parseAmount, today, fullDate } from '../lib'
 import { readCsvFile, parseCsv, type Parsed } from '../csv'
 import { planImport, undoImport, type Added, type Plan } from '../importer'
@@ -77,7 +77,7 @@ export function Settings() {
         {/* Only iOS browsers have `standalone`; it is false until the app is opened from the Home Screen. */}
         {'standalone' in navigator && !navigator.standalone && <p>{t('On iPhone, your data can get deleted if you do not open Spendly for 7 days. To stop this, save a backup, add Spendly to your Home Screen, open it from there and load the backup.')}</p>}
         <div className="actions">
-          <button className="btn primary" onClick={async () => download(new File([await exportBackup()], `spendly-backup-${today()}.json`, { type: 'application/json' }))}>{t('Save backup')}</button>
+          <button className="btn primary" onClick={saveBackup}>{t('Save backup')}</button>
           <label className="btn">{t('Load backup')}<input type="file" accept=".json,application/json" className="visually-hidden" onChange={restore} /></label>
         </div>
         <div className="quiet-actions"><button onClick={exportCsv}>{t('Download spends for Excel (CSV)')}</button></div>

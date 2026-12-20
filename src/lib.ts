@@ -1,4 +1,4 @@
-import type { Entry, Tx } from './db'
+import type { Entry, Recurring, Tx } from './db'
 import { dialling, prefs, t, type Prefs, type Text } from './prefs'
 
 // All money is stored as whole paise so sums never pick up floating-point error.
@@ -136,6 +136,21 @@ export function occurrence(start: string, every: Every, n: number) {
   const lastDay = new Date(y, months + 1, 0).getDate()
   return today(new Date(y, months, Math.min(d, lastDay)))
 }
+
+/** Repeat entries still to be added, up to and including a day, soonest first. */
+export const upcoming = <T extends Pick<Recurring, 'start' | 'every' | 'done'>>(rules: T[], until: string) =>
+  rules.flatMap((r) => {
+    const list: (T & { date: string })[] = []
+    for (let n = r.done, date; (date = occurrence(r.start, r.every, n)) <= until; n++) list.push({ ...r, date })
+    return list
+  }).sort((a, b) => a.date.localeCompare(b.date))
+
+export const monthEnd = (now = today()) => {
+  const [y, m] = now.split('-').map(Number)
+  return today(new Date(y, m, 0))
+}
+/** What can be spent each day until the month ends, today included, in whole rupees. */
+export const perDay = (left: number, now = today()) => Math.floor(left / (daysBetween(now, monthEnd(now)) + 1) / 100) * 100
 
 /**
  * The earliest unpaid due date for a person, and how much is already late.

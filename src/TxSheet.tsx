@@ -5,7 +5,7 @@ import { dayLabel, everyLabel, formatTime, money, totals, type Every } from './l
 import { categoryName, t } from './prefs'
 import { CategoryBadge, Glyph } from './icons'
 import { guessCategory } from './quick'
-import { Segmented, Sheet, useMoneyFields, useSubmit } from './ui'
+import { offerUndo, Segmented, Sheet, useMoneyFields, useSubmit } from './ui'
 
 export const useCategories = () =>
   useLiveQuery(async () => new Map((await db.categories.toArray()).map((c) => [c.id, c])))
@@ -90,9 +90,9 @@ export function TxSheet({ tx, draft, onClose }: { tx?: Tx; draft?: Partial<Tx>; 
   }
   const onSubmit = useSubmit(save)
   const remove = async () => {
-    if (!confirm(t('Delete this entry?'))) return
     await db.txs.delete(tx!.id)
     onClose()
+    offerUndo(() => db.txs.add(tx!))
   }
 
   return (

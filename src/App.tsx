@@ -11,6 +11,7 @@ import { Region } from './pages/Region'
 import { t, usePrefs, type Text } from './prefs'
 import { TxSheet } from './TxSheet'
 import { Icon } from './icons'
+import { UndoBar } from './ui'
 
 const onHash = (changed: () => void) => {
   addEventListener('hashchange', changed)
@@ -52,6 +53,8 @@ export function App() {
           : page === 'udhaar' ? (id ? <PersonPage id={Number(id) || 0} /> : <People />)
           : <Home />}
       </main>
+      {/* A new page clears it, so an entry never comes back after its person or category was deleted. */}
+      <UndoBar key={`undo-${route}`} />
       <nav className="tabs" aria-label={t('Main')}>
         {link('', 'home', 'Home')}
         {link('transactions', 'list', 'Spends')}
