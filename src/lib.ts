@@ -94,13 +94,27 @@ export function totals(txs: Pick<Tx, 'type' | 'amount'>[]) {
   return { income, expense }
 }
 
-/** Money spent by the end of each day of a month; the current month stops at today. */
-export function runningSpend(txs: Pick<Tx, 'type' | 'amount' | 'date'>[], month: string) {
+/** A total at the end of each day of a month; the current month stops at today. */
+function running<T extends { date: string }>(txs: T[], month: string, change: (x: T) => number, start = 0) {
   const [y, m] = month.split('-').map(Number)
   const days = Array<number>(month === thisMonth() ? new Date().getDate() : new Date(y, m, 0).getDate()).fill(0)
-  for (const x of txs) if (x.type === 'expense' && x.date.startsWith(month)) days[+x.date.slice(8) - 1] += x.amount
-  let sum = 0
+  for (const x of txs) if (x.date.startsWith(month)) days[+x.date.slice(8) - 1] += change(x)
+  let sum = start
   return days.map((d) => (sum += d))
+}
+type Dated = Pick<Tx, 'type' | 'amount' | 'date'>
+export const runningSpend = (txs: Dated[], month: string) => running(txs, month, (x) => (x.type === 'expense' ? x.amount : 0))
+/** opening: the bank balance before the month began. */
+export const runningBalance = (txs: Dated[], month: string, opening: number) =>
+  running(txs, month, (x) => (x.type === 'income' ? x.amount : -x.amount), opening)
+
+/** Round gridline values from below the smallest to above the largest, always with 0, in at most four steps. */
+export function gridLines(values: number[]) {
+  const low = Math.min(0, ...values), high = Math.max(0, ...values)
+  let step = 100
+  for (let i = 0; Math.ceil(high / step) + Math.ceil(-low / step) > 4; i++) step = [1, 2, 5][(i + 1) % 3] * 10 ** (2 + Math.floor((i + 1) / 3))
+  const from = -Math.ceil(-low / step), to = Math.ceil(high / step)
+  return Array.from({ length: to - from + 1 }, (_, i) => (from + i) * step)
 }
 
 /** balance > 0: they owe you. balance < 0: you owe them. */

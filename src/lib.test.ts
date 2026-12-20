@@ -4,7 +4,7 @@ import type { Category } from './db'
 import { parseCsv, readAmount, readDate, readTime, splitCsv } from './csv'
 import { hi } from './hi'
 import { currencies, prefs, regionDefaults, regions, setPrefs, t } from './prefs'
-import { addMonths, daysBetween, dueLabel, dayLabel, formatDate, formatTime, isDate, ledger, money, occurrence, openDue, parseAmount, perDay, runningSpend, shortMoney, symbol, today, upcoming, whatsappLink, withRunningBalance } from './lib'
+import { addMonths, daysBetween, dueLabel, dayLabel, formatDate, formatTime, gridLines, isDate, ledger, money, occurrence, openDue, parseAmount, perDay, runningBalance, runningSpend, shortMoney, symbol, today, upcoming, whatsappLink, withRunningBalance } from './lib'
 import { guessCategory, parseQuick, starterName, starterSub } from './quick'
 
 describe('parseAmount', () => {
@@ -39,6 +39,19 @@ it('adds spending up day by day, without income or other months', () => {
   expect(days).toHaveLength(28)
   expect([days[0], days[1], days[2], days[27]]).toEqual([100, 100, 150, 155])
   expect(runningSpend([], today().slice(0, 7))).toHaveLength(new Date().getDate())
+})
+
+it('carries the bank balance through a month from what was there before', () => {
+  const x = (date: string, amount: number, type: 'expense' | 'income' = 'expense') => ({ date, amount, type })
+  const days = runningBalance([x('2026-02-01', 100), x('2026-02-03', 900, 'income'), x('2026-01-31', 5), x('2026-03-01', 7)], '2026-02', 50)
+  expect([days.length, days[0], days[1], days[2], days[27]]).toEqual([28, -50, -50, 850, 850])
+})
+
+it('puts gridlines at round amounts around zero', () => {
+  expect(gridLines([0, 2277100])).toEqual([0, 1000000, 2000000, 3000000])
+  expect(gridLines([-310000, 550000])).toEqual([-500000, 0, 500000, 1000000])
+  expect(gridLines([0, 0])).toEqual([0])
+  expect(gridLines([1])).toEqual([0, 100])
 })
 
 describe('calculator', () => {

@@ -184,15 +184,18 @@ i.income { background: var(--c-income); }
 .columns [aria-pressed='true'] { background: var(--sunk); color: var(--ink); font-weight: 700; }
 .pair { height: 130px; display: flex; align-items: flex-end; justify-content: center; gap: 2px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
 .pair i { width: 12px; border-radius: 4px 4px 0 0; }
-.key.before { background: var(--muted); }
-.plot { position: relative; display: block; height: 140px; border-bottom: 1px solid var(--line); cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 50%; }
+.plot { position: relative; display: block; height: 180px; cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.grid { position: absolute; inset: 0 0 auto; height: 1px; background: var(--line); }
+.grid.zero { background: var(--muted); opacity: 0.6; }
 .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .plot polyline { fill: none; stroke: var(--c-expense); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.plot polyline.before { stroke: var(--muted); }
+.plot polyline.balance { stroke: var(--c-income); }
 .plot polygon { fill: var(--c-expense); opacity: 0.1; }
-.plot small { display: block; height: 50%; font-size: 0.75rem; padding-top: 2px; }
+/* The amounts stand beside the plot, so no line runs through them. */
+.graph { padding: 4px 0 0 36px; }
+.plot small { position: absolute; right: calc(100% + 8px); transform: translateY(-50%); font-size: 0.75rem; white-space: nowrap; }
 .cross { position: absolute; inset: 0 auto 0; width: 1px; background: var(--muted); opacity: 0.5; }
-.mark { position: absolute; width: 12px; height: 12px; margin: -6px; border-radius: 50%; border: 2px solid var(--card); background: var(--c-expense); }
+.mark { position: absolute; width: 12px; height: 12px; margin: -6px; border-radius: 50%; border: 2px solid var(--card); }
 .axis { display: flex; justify-content: space-between; margin-top: 4px; font-size: 0.75rem; color: var(--muted); }
 /* Neighbouring slices differ in lightness too, so they stay apart for colour-blind eyes. */
 .bars li { --slice: light-dark(oklch(0.5 0.13 var(--hue)), oklch(0.7 0.12 var(--hue))); }

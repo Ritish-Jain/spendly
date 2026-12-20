@@ -41,7 +41,7 @@ export const hi = {
   'under 1%': '1% से कम', 'Saved': 'बचत', 'Spent extra': 'ज़्यादा खर्च', 'Last six months. Choose a month to see its amounts.': 'पिछले छह महीने। किसी महीने का हिसाब देखने के लिए उसे चुनें।',
   'Show as table': 'तालिका में देखें', 'Month': 'महीना', 'Where your money went': 'पैसा कहाँ गया', 'No spends in this month': 'इस महीने कोई खर्च नहीं',
 
-  'Spending day by day': 'दिन-ब-दिन खर्च', 'Average a day': 'रोज़ का औसत', 'Day': 'दिन', '{amount} more than {month}': '{month} से {amount} ज़्यादा', '{amount} less than {month}': '{month} से {amount} कम',
+  'Balance and spending day by day': 'दिन-ब-दिन बैलेंस और खर्च', 'Average a day': 'रोज़ का औसत', 'Day': 'दिन', 'spent {amount} more than {month}': '{month} से {amount} ज़्यादा खर्च', 'spent {amount} less than {month}': '{month} से {amount} कम खर्च',
   'Where your money came from': 'पैसा कहाँ से आया', 'All others': 'बाकी सब', 'Press a category to see its last six months.': 'पिछले छह महीने देखने के लिए कैटेगरी दबाएँ।',
 
   // Recurring

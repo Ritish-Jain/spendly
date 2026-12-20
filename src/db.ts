@@ -97,9 +97,9 @@ export const runRecurring = () =>
     }
   })
 
-/** All income minus all spends, from every month. Udhaar is kept apart from it. */
-export async function bankBalance() {
-  const { income, expense } = totals(await db.txs.toArray())
+/** All income minus all spends, from every month or only those before one. Udhaar is kept apart from it. */
+export async function bankBalance(before?: string) {
+  const { income, expense } = totals(await (before ? db.txs.where('date').below(before) : db.txs).toArray())
   return income - expense
 }
 

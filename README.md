@@ -35,7 +35,7 @@ The names and amounts are sample data.
 - A bank balance that is always all income minus all spends.
 - "You can spend ₹X a day" until the month ends, after setting aside the repeat entries still to come.
 - Monthly budgets for categories, with a warning from 80%.
-- Spending by category, day by day against last month, and over six months.
+- A day by day graph of the bank balance and spending, plus spending by category and over six months.
 
 **Udhaar**
 - A running balance for each person, with return dates and late amounts.

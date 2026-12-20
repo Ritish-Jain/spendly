@@ -154,7 +154,7 @@ export function Home() {
         </ul>
       </>}
 
-      <SpendLine txs={both} month={month} />
+      <SpendLine txs={both} month={month} opening={balance - income + expense} />
 
       <div className="section-head"><h2>{t('Recent')}</h2>{recent.length > 0 && <a href="#/transactions">{t('See all')}</a>}</div>
       {recent.length ? <TxList txs={recent} categories={categories} />

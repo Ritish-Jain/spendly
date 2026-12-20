@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Tx, type TxType } from '../db'
+import { bankBalance, db, type Tx, type TxType } from '../db'
 import { addMonths, money, monthLabel, shortMoney, thisMonth, totals } from '../lib'
 import { CategoryBadge, Glyph, hue } from '../icons'
 import { categoryName, t } from '../prefs'
@@ -20,8 +20,13 @@ export function Stats() {
   const categories = useCategories()
   const months = Array.from({ length: 6 }, (_, i) => addMonths(end, i - 5))
   // One month more than is shown, to compare the oldest with the one before it.
-  const txs = useLiveQuery(() => db.txs.where('date').between(addMonths(months[0], -1), end + '\uffff').toArray(), [end])
-  if (!txs || !categories) return null
+  const data = useLiveQuery(async () => {
+    const from = addMonths(months[0], -1)
+    const [txs, before] = await Promise.all([db.txs.where('date').between(from, end + '\uffff').toArray(), bankBalance(from)])
+    return { txs, before }
+  }, [end])
+  if (!data || !categories) return null
+  const { txs, before: balanceBefore } = data
 
   const pick = (m: string) => {
     setMonth(m)
@@ -30,6 +35,7 @@ export function Stats() {
   }
   const byMonth = months.map((m) => ({ m, ...totals(txs.filter((x) => x.date.startsWith(m))) }))
   const current = byMonth.find((r) => r.m === month) ?? { income: 0, expense: 0 }
+  const earlier = totals(txs.filter((x) => x.date < month))
   const top = Math.max(1, ...byMonth.flatMap((r) => [r.income, r.expense]))
 
   // Subcategories add up into their main category, which also lists them.
@@ -86,7 +92,7 @@ export function Stats() {
         </details>
       </section>
 
-      <SpendLine key={month} txs={txs} month={month} />
+      <SpendLine key={month} txs={txs} month={month} opening={balanceBefore + earlier.income - earlier.expense} />
 
       <div className="section-head"><h2>{t(kind === 'expense' ? 'Where your money went' : 'Where your money came from')}</h2></div>
       <Segmented label={t('Show')} value={kind} onChange={(v) => { setKind(v); setChosen(undefined) }} options={[['expense', t('Expense')], ['income', t('Income')]]} />
