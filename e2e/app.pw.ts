@@ -322,19 +322,12 @@ check('udhaar does not touch spending', async (p) => {
 })
 check('bank balance is all income minus all spends', async (p) => {
   const big = async (v) => { await go(p, '#/'); await p.locator('.big', { hasText: v }).waitFor(); assert.equal(await p.locator('.big').innerText(), v) }
-  const hint = p.getByRole('button', { name: 'Add your income' })
   await big('₹0')
   await addTx(p, '500.25', 'Food', 'lunch')
   await big('-₹500.25')
   assert.ok(!(await text(p)).includes('You can spend'))
-  // The hint opens the form for income.
-  await hint.click()
-  await D(p).locator('.amount-field input').fill('8000')
-  await D(p).locator('.chips button', { hasText: 'Salary' }).click()
-  await save(p)
-  await closed(p)
+  await addTx(p, '8000', 'Salary', '', 'Income')
   await big('₹7,499.75')
-  await hint.waitFor({ state: 'detached' })
   // Other months count too, and udhaar does not.
   await seed(p, { txs: [{ type: 'income', amount: 100000, categoryId: 11, date: '2020-01-05', note: 'old' }, { type: 'expense', amount: 25000, categoryId: 1, date: '2020-02-05', note: 'old' }] })
   await p.reload()

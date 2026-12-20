@@ -22,7 +22,7 @@ export const hi = {
   // Home
   'Quick add, for example chai 20': 'जल्दी जोड़ें, जैसे चाय 20', 'Quick add: chai 20': 'जल्दी जोड़ें: चाय 20', 'Added {amount} in {category}': '{category} में {amount} जोड़ा',
   'Spent in {month}': '{month} में खर्च',
-  'Add your income, or the money already in your bank': 'अपनी आमदनी, या बैंक में पहले से रखे पैसे जोड़ें', 'Income this month': 'इस महीने की आमदनी', 'You will get': 'आपको मिलेंगे', 'You will give': 'आपको देने हैं',
+  'Income this month': 'इस महीने की आमदनी', 'You will get': 'आपको मिलेंगे', 'You will give': 'आपको देने हैं',
   'Udhaar dates': 'उधार की तारीख', 'to get': 'लेने हैं', 'to pay': 'देने हैं', 'Category budgets': 'कैटेगरी बजट',
   '{amount} more than {budget}': '{budget} से {amount} ज़्यादा', '{amount} left of {budget}': '{budget} में से {amount} बाकी',
   '{n}% used': '{n}% खर्च', 'You can spend {amount} a day': 'आप रोज़ {amount} खर्च कर सकते हैं',

@@ -61,7 +61,6 @@ main {
 .hero { background: var(--hero); color: var(--hero-ink); border-radius: 24px; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .hero p, .hero dt { color: var(--hero-muted); font-size: 0.95rem; }
 .hero a, .hero b { color: var(--hero-ink); text-underline-offset: 3px; }
-.hero button { justify-self: start; min-height: 44px; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .big { font-size: 2.75rem; font-weight: 700; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .hero-foot { border-top: 1px solid #ffffff2e; padding-top: 12px; margin-top: 4px; display: flex; justify-content: space-between; }
 .meter { height: 8px; border-radius: 4px; background: #ffffff33; overflow: hidden; margin-top: 4px; }
