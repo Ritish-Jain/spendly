@@ -1,6 +1,8 @@
 import { test, type Page } from '@playwright/test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { createRequire } from 'node:module'
 
 const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
@@ -1369,4 +1371,55 @@ test('works offline after the first visit', async ({ browser, browserName }) => 
   await p.reload()
   await has(p, 'Offline Friend')
   await c.close()
+})
+
+test('an app left open loads a new version, but not while something is typed', async ({ browser, baseURL }) => {
+  // Passes the real site through, and can pretend that a new version was put online.
+  let version = 1
+  const server = createServer(async (req, res) => {
+    const from = await fetch(new URL(req.url!, baseURL))
+    let body: string | Buffer = Buffer.from(await from.arrayBuffer())
+    if (version === 2 && req.url === '/sw.js') body = body.toString().replace(/(url:"index\.html",revision:")/, '$1new')
+    if (version === 2 && /^\/(index\.html)?(\?|$)/.test(req.url!)) body = body.toString().replace('<head>', '<head><meta name="new-version">')
+    res.writeHead(from.status, { 'content-type': from.headers.get('content-type') ?? '', 'cache-control': 'no-cache' }).end(body)
+  })
+  await new Promise<void>((ok) => server.listen(0, 'localhost', ok))
+  const c = await browser.newContext({ serviceWorkers: 'allow' })
+  try {
+    const p: any = await c.newPage()
+    await p.goto(`http://localhost:${(server.address() as AddressInfo).port}/`)
+    await p.waitForFunction(() => navigator.serviceWorker.controller)
+    await addPerson(p, 'Rahul', '10')
+    await go(p, '#/')
+    await p.reload()
+    await p.waitForFunction(() => navigator.serviceWorker.controller)
+    const isNew = () => p.locator('meta[name=new-version]').count()
+    const reopen = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+
+    await openAdd(p)
+    await D(p).locator('.amount-field input').fill('45')
+    await p.evaluate(() => navigator.serviceWorker.addEventListener('controllerchange', () => { (window as any).changed = true }))
+    version = 2
+    await reopen()
+    await p.waitForFunction(() => (window as any).changed)
+    await reopen()
+    assert.equal(await D(p).locator('.amount-field input').inputValue(), '45')
+    assert.equal(await isNew(), 0)
+
+    await p.keyboard.press('Escape')
+    await closed(p)
+    await reopen()
+    await p.locator('meta[name=new-version]').waitFor({ state: 'attached' })
+    await has(p, 'You will get ₹10')
+    // It loads once and then stays still.
+    await p.evaluate(() => { (window as any).same = true })
+    await reopen()
+    await go(p, '#/udhaar')
+    await has(p, 'Rahul')
+    assert.equal(await p.evaluate(() => (window as any).same), true)
+  } finally {
+    await c.close()
+    server.closeAllConnections()
+    server.close()
+  }
 })
