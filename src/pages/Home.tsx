@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { bankBalance, db, type Tx } from '../db'
 import { saveBackup } from '../files'
-import { addMonths, dayLabel, dueLabel, ledger, money, monthEnd, monthLabel, newestFirst, openDue, perDay, thisMonth, today, daysBetween, totals, upcoming } from '../lib'
+import { addMonths, dayLabel, dueLabel, amountText, ledger, money, monthEnd, monthLabel, newestFirst, openDue, parseAmount, perDay, thisMonth, today, daysBetween, totals, upcoming } from '../lib'
 import { guessCategory, parseQuick } from '../quick'
 import { categoryName, prefs, t } from '../prefs'
 import { categoryPath, noteHistory, TxList, TxSheet, useCategories } from '../TxSheet'
 import { CategoryBadge, Icon } from '../icons'
+import { Calculator } from '../Calculator'
 import { SpendLine } from '../SpendLine'
-import { Empty, useSubmit } from '../ui'
+import { Empty, Sheet, useSubmit } from '../ui'
 
 const nearLimit = (spent: number, budget: number) => spent <= budget && spent >= budget * 0.8
 function Meter({ spent, budget }: { spent: number; budget: number }) {
@@ -20,6 +21,7 @@ const usedNote = (spent: number, budget: number) => (nearLimit(spent, budget) ? 
 export function Home() {
   const month = thisMonth()
   const categories = useCategories()
+  const [calculating, setCalculating] = useState(false)
   const data = useLiveQuery(async () => {
     const [both, recent, entries, people, balance, rules, lastBackup] = await Promise.all([
       db.txs.where('date').between(addMonths(month, -1), month + '\uffff').toArray(),
@@ -64,8 +66,10 @@ export function Home() {
     <>
       <header className="page-head">
         <h1>Spendly</h1>
+        <button className="icon-btn" aria-label={t('Calculator')} onClick={() => setCalculating(true)}><Icon name="calc" /></button>
         <a className="icon-btn" href="#/settings" aria-label={t('Settings')}><Icon name="gear" /></a>
       </header>
+      {calculating && <CalculatorSheet onClose={() => setCalculating(false)} />}
 
       {isNew && (
         <section className="card welcome">
@@ -157,6 +161,24 @@ export function Home() {
         : <Empty title={t('No spends yet')}><p>{t('Write “chai 20” above, or press + to add your first spend.')}</p></Empty>}
       </>}
     </>
+  )
+}
+
+/** For a quick sum on its own. The answer can be kept as a spend. */
+function CalculatorSheet({ onClose }: { onClose: () => void }) {
+  const [answer, setAnswer] = useState<number | null>(null)
+  const [adding, setAdding] = useState(false)
+  if (adding) return <TxSheet draft={{ amount: answer! }} onClose={onClose} />
+  // The amount box takes only amounts above zero, up to ten digits.
+  const fits = answer !== null && answer > 0 && parseAmount(amountText(answer)) !== null
+  return (
+    <Sheet title={t('Calculator')} onClose={onClose}>
+      <div className="sheet-stack">
+        <output className="big" aria-label={t('Answer')}>{answer === null ? '–' : money(answer)}</output>
+        <Calculator onAnswer={setAnswer} />
+        {prefs.spends && <div className="actions"><button className="btn primary" disabled={!fits} onClick={() => setAdding(true)}>{t('Add as spend')}</button></div>}
+      </div>
+    </Sheet>
   )
 }
 

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { calculate, pressKey, readSum } from './calc'
 import type { Category } from './db'
 import { parseCsv, readAmount, readDate, readTime, splitCsv } from './csv'
 import { hi } from './hi'
@@ -38,6 +39,25 @@ it('adds spending up day by day, without income or other months', () => {
   expect(days).toHaveLength(28)
   expect([days[0], days[1], days[2], days[27]]).toEqual([100, 100, 150, 155])
   expect(runningSpend([], today().slice(0, 7))).toHaveLength(new Date().getDate())
+})
+
+describe('calculator', () => {
+  it('does × and ÷ first, and is exact to the paisa', () => {
+    expect(['120+45', '120+45.50×2', '10−4−3', '100÷3', '.1+.2', '1.005×1', '−50+20', '5.', '0×5', '2×3÷4+1'].map(calculate))
+      .toEqual([16500, 21100, 300, 3333, 30, 101, -3000, 500, 0, 250])
+  })
+  it('waits for the rest of a sum, and has no answer when there is none', () => {
+    expect(calculate('120+')).toBe(12000)
+    for (const none of ['', '−', '5÷0', '0÷0', '.', '1..2', '9'.repeat(30)]) expect(calculate(none)).toBeNull()
+  })
+  it('ignores keys that do not fit, and lets a sign be changed', () => {
+    const type = (keys: string) => [...keys].reduce(pressKey, '')
+    expect(['1.2.3', '12+×3', '+5', '−5', '.5+.5', '7÷−2'].map(type)).toEqual(['1.23', '12×3', '5', '−5', '.5+.5', '7−2'])
+  })
+  it('reads a real keyboard', () => {
+    expect(readSum('1,200 * 2/3 - 1')).toBe('1200×2÷3−1')
+    expect(readSum('12+a')).toBeNull()
+  })
 })
 
 describe('udhaar ledger', () => {

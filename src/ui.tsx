@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Calculator } from './Calculator'
 import { Icon } from './icons'
 import { addMonths, amountText, monthLabel, parseAmount, symbol, thisMonth, timeNow, today } from './lib'
 import { t } from './prefs'
@@ -60,6 +61,7 @@ export function useMoneyFields(initial?: MoneyValues, { optionalAmount = false, 
   const [note, setNote] = useState(initial?.note ?? '')
   const [due, setDue] = useState(initial?.due ?? '')
   const [error, setError] = useState('')
+  const [calculating, setCalculating] = useState(false)
   return {
     note,
     time,
@@ -70,7 +72,8 @@ export function useMoneyFields(initial?: MoneyValues, { optionalAmount = false, 
       if (!paise) { setError(t('Write an amount, like 250 or 99.50')); return null }
       return { amount: paise, date, note: note.trim(), due }
     },
-    amountField: (focus = true) => (
+    amountField: (focus = true) => (<>
+      <div className="amount-row">
       <label className="amount-field">
         <span>{t(optionalAmount ? 'Amount (optional)' : 'Amount')}</span>
         <div><b>{symbol()}</b>
@@ -79,7 +82,11 @@ export function useMoneyFields(initial?: MoneyValues, { optionalAmount = false, 
         </div>
         {error && <em role="alert">{error}</em>}
       </label>
-    ),
+      <button type="button" className="icon-btn" aria-label={t('Calculator')} aria-expanded={calculating} onClick={() => setCalculating(!calculating)}><Icon name="calc" /></button>
+      </div>
+      {/* The answer goes straight into the amount, so Save always stores what is shown. */}
+      {calculating && <Calculator start={amount} onAnswer={(paise) => { setAmount(paise && paise > 0 ? amountText(paise) : ''); setError('') }} />}
+    </>),
     noteField: (placeholder = t('Optional')) => (
       <label className="field grow"><span>{t('Note')}</span>
         <input value={note} maxLength={120} autoComplete="off" placeholder={placeholder} onChange={(e) => setNote(e.target.value)} /></label>

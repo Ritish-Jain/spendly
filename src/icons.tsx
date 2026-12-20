@@ -1,6 +1,6 @@
 import {
-  ArrowDownLeft, ArrowUpRight, Baby, Bike, BookOpen, BriefcaseBusiness, Car, CarTaxiFront, Carrot, ChartColumn, ChevronLeft,
-  ChevronRight, Clapperboard, Coffee, Coins, Dumbbell, Flag, Flame, Fuel, Gift, Globe, GraduationCap, Heart, HeartPulse, House, Landmark,
+  ArrowDownLeft, ArrowUpRight, Baby, Bike, BookOpen, BriefcaseBusiness, Calculator, Car, CarTaxiFront, Carrot, ChartColumn, ChevronLeft,
+  ChevronRight, Clapperboard, Coffee, Coins, Delete, Dumbbell, Flag, Flame, Fuel, Gift, Globe, GraduationCap, Heart, HeartPulse, House, Landmark,
   List, Lock, Luggage, Milk, Package, PawPrint, Pill, Plane, Plus, Popcorn, ReceiptText, Repeat, School, Scissors, Shapes, Share2,
   Shirt, ShoppingBag, ShoppingBasket, ShoppingCart, SlidersHorizontal, Smartphone, Soup, Sprout, Stethoscope, Store, Tag,
   TrainFront, Tv, UsersRound, Utensils, Wifi, Wrench, X, Zap, type LucideIcon,
@@ -10,7 +10,7 @@ import type { Category } from './db'
 
 const ui = {
   home: House, list: List, people: UsersRound, stats: ChartColumn, plus: Plus, gear: SlidersHorizontal, left: ChevronLeft,
-  right: ChevronRight, close: X, gave: ArrowUpRight, got: ArrowDownLeft, repeat: Repeat, shapes: Shapes, globe: Globe, share: Share2, report: Flag, lock: Lock,
+  right: ChevronRight, close: X, gave: ArrowUpRight, got: ArrowDownLeft, repeat: Repeat, shapes: Shapes, globe: Globe, share: Share2, report: Flag, lock: Lock, calc: Calculator, back: Delete,
 }
 export function Icon({ name }: { name: keyof typeof ui }) {
   const Glyph = ui[name]

@@ -11,6 +11,10 @@ export const hi = {
   'Write an amount, like 250 or 99.50': 'रकम लिखें, जैसे 250 या 99.50',
   'Could not save. Please try again.': 'सेव नहीं हो पाया। फिर कोशिश करें।',
 
+  // Calculator
+  'Calculator': 'कैलकुलेटर', 'Calculation': 'हिसाब', 'Answer': 'जवाब', 'Add as spend': 'खर्च में जोड़ें', 'Clear': 'साफ़ करें', 'Remove last': 'आखिरी अंक हटाएँ',
+  'Divide': 'भाग', 'Multiply': 'गुणा', 'Minus': 'घटाएँ', 'Plus': 'जमा', 'Equals': 'बराबर',
+
   // Adding and listing spends
   'Add expense or income': 'खर्च या आमदनी जोड़ें', 'Add entry': 'नई एंट्री', 
   'Optional, like chai or petrol': 'ज़रूरी नहीं, जैसे चाय या पेट्रोल', 'Like rent or Netflix': 'जैसे किराया या Netflix',

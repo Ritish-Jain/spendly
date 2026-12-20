@@ -28,6 +28,7 @@ The names and amounts are sample data.
 - Quick add: `chai 20`, `500 petrol` or `kal auto 80` (*kal* means yesterday). It understands common Hindi and English words, and remembers the category you chose last time.
 - Categories with subcategories, search across all months, and a calendar view.
 - Repeat entries for rent, EMI, subscriptions and salary.
+- A calculator beside every amount, and on Home for quick sums.
 - Undo after deleting an entry.
 
 **Bank balance and stats**
