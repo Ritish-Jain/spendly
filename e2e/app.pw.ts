@@ -199,6 +199,19 @@ check('home asks for a backup when there is none or it is old', async (p) => {
   await p.reload()
   await has(p, 'Last backup: 14 days ago')
 })
+check('a new person sees what the app does, until the first entry', async (p) => {
+  await has(p, 'See where your money goes')
+  await p.locator('.quick input').fill('chai 20')
+  await p.locator('.quick button').first().click()
+  await has(p, 'Added ₹20')
+  await p.locator('.welcome').waitFor({ state: 'detached' })
+})
+check('a shared link has a preview with a real image', async (p) => {
+  const html = await (await p.request.get('/')).text()
+  for (const tag of ['og:title', 'og:description', 'og:image']) assert.ok(html.includes(`property="${tag}"`), tag)
+  const image = await p.request.get(new URL(/og:image" content="([^"]+)/.exec(html)![1]).pathname)
+  assert.equal(image.headers()['content-type'], 'image/png')
+})
 check('changing expense to income needs a new category', async (p) => {
   await addTx(p, '100', 'Food')
   await p.locator('.row').first().click()
@@ -1136,16 +1149,6 @@ check(
   'every screen is in Hindi and fits a 320px screen',
   async (p) => {
     const day = (n) => p.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA') }, n)
-    await addPerson(p, 'राहुल', '5000', 'I gave', '9876543210')
-    await addTx(p, '100', 'Food', 'चाय')
-    await seed(p, {
-      settings: [{ key: 'budget', value: 10000000 }, { key: 'lastBackup', value: Date.now() - 20 * 86_400_000 }],
-      recurring: [{ id: 1, type: 'expense', amount: 5000, categoryId: 6, note: '', every: 'week', start: await day(3), done: 0 }],
-    })
-    await go(p, '#/region')
-    await p.getByRole('button', { name: 'हिन्दी' }).click()
-    assert.equal(await p.evaluate(() => document.documentElement.lang), 'hi')
-
     const bad: string[] = []
     // Names, file formats and the column names a CSV must have stay in English.
     const keep = /Spendly|iPhone|GitHub|EMI|Netflix|WhatsApp|CSV|Excel|Cashew|PDF|English|Person|Type|Date|Amount|gave|got|INR|\b(am|pm|k|L)\b/g
@@ -1162,6 +1165,23 @@ check(
       const wide = await p.evaluate(() => [document.documentElement, document.querySelector('dialog')].some((e) => e && e.scrollWidth > e.clientWidth + 1))
       if (wide) bad.push(`${where}: wider than the screen`)
     }
+    const language = async (name: string) => {
+      await go(p, '#/region')
+      await p.getByRole('button', { name }).click()
+    }
+    await language('हिन्दी')
+    assert.equal(await p.evaluate(() => document.documentElement.lang), 'hi')
+    await go(p, '#/')
+    await p.locator('.welcome').waitFor()
+    await look('welcome')
+    await language('English')
+    await addPerson(p, 'राहुल', '5000', 'I gave', '9876543210')
+    await addTx(p, '100', 'Food', 'चाय')
+    await seed(p, {
+      settings: [{ key: 'budget', value: 10000000 }, { key: 'lastBackup', value: Date.now() - 20 * 86_400_000 }],
+      recurring: [{ id: 1, type: 'expense', amount: 5000, categoryId: 6, note: '', every: 'week', start: await day(3), done: 0 }],
+    })
+    await language('हिन्दी')
     for (const h of ['#/', '#/transactions', '#/stats', '#/udhaar', '#/udhaar/1', '#/recurring', '#/settings', '#/region']) {
       await go(p, h)
       await p.locator('h1').waitFor()

@@ -48,10 +48,10 @@ export function Home() {
     // A new app gets a few entries in before it asks.
     const backupAge = lastBackup ? daysBetween(today(new Date(lastBackup.value)), today()) : undefined
     const askBackup = backupAge === undefined ? recent.length + entries.length >= 10 : backupAge >= 14
-    return { soon, bills, backupAge, askBackup, both, txs, ...totals(txs), recent: recent.sort(newestFirst).slice(0, 6), toGet, toPay, dues, budget: budget?.value ?? 0 }
+    return { isNew: !recent.length && !people.length, soon, bills, backupAge, askBackup, both, txs, ...totals(txs), recent: recent.sort(newestFirst).slice(0, 6), toGet, toPay, dues, budget: budget?.value ?? 0 }
   }, [month])
   if (!data || !categories) return null
-  const { both, txs, income, expense, recent, toGet, toPay, dues, budget, soon, bills, backupAge, askBackup } = data
+  const { isNew, both, txs, income, expense, recent, toGet, toPay, dues, budget, soon, bills, backupAge, askBackup } = data
   const left = budget - expense
   const daily = perDay(left - bills)
   const spent = (id: number) => txs.reduce((sum, x) => {
@@ -67,6 +67,18 @@ export function Home() {
         <h1>Spendly</h1>
         <a className="icon-btn" href="#/settings" aria-label={t('Settings')}><Icon name="gear" /></a>
       </header>
+
+      {isNew && (
+        <section className="card welcome">
+          <h2>{t('See where your money goes')}</h2>
+          <ul>
+            <li><Icon name="list" />{t('Write your spends in a few seconds')}</li>
+            <li><Icon name="people" />{t('Remember who has to return your money, and when')}</li>
+            <li><Icon name="lock" />{t('No login. Your data stays on this device')}</li>
+          </ul>
+          <div className="quiet-actions"><a href="#/region">{t('Country and language')}</a><a href="#/settings">{t('Load backup')}</a></div>
+        </section>
+      )}
 
       <QuickAdd />
 

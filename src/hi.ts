@@ -29,6 +29,8 @@ export const hi = {
   'You can spend {amount} a day, after {bills} of repeat entries': '{bills} की दोहराने वाली एंट्रियों के बाद, आप रोज़ {amount} खर्च कर सकते हैं',
   'Next 7 days': 'अगले 7 दिन', 'You have not saved a backup yet': 'आपने अभी तक बैकअप सेव नहीं किया', 'Last backup: {n} days ago': 'पिछला बैकअप: {n} दिन पहले',
   'Your data is only on this device.': 'आपका हिसाब सिर्फ़ इसी डिवाइस पर है।',
+  'See where your money goes': 'देखें पैसा कहाँ जाता है', 'Write your spends in a few seconds': 'कुछ सेकंड में खर्च लिखें',
+  'Remember who has to return your money, and when': 'याद रखें किसे, कब पैसे लौटाने हैं', 'No login. Your data stays on this device': 'लॉगिन नहीं। आपका हिसाब इसी डिवाइस पर रहता है',
   'Recent': 'हाल के', 'See all': 'सब देखें', 'No spends yet': 'अभी कोई खर्च नहीं', 'Write “chai 20” above, or press + to add your first spend.': 'ऊपर “चाय 20” लिखें, या पहला खर्च जोड़ने के लिए + दबाएँ।',
 
   // Stats
