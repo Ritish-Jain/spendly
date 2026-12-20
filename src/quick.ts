@@ -79,7 +79,7 @@ export function parseQuick(text: string) {
   const parts = text.trim().split(/\s+/)
   let amount: number | null = null
   for (let i = parts.length - 1; i >= 0 && amount === null; i--) {
-    const m = /^(?:\p{Sc}|rs\.?|रु\.?)?(\d[\d,]*(?:\.\d{1,2})?)(?:rs\.?|रु\.?|\p{Sc}|\/-)?$/iu.exec(parts[i])
+    const m = /^(?:\p{Sc}|rs\.?|रु\.?)?(\d[\d,]*(?:\.\d{1,2})?|\.\d{1,2})(?:rs\.?|रु\.?|\p{Sc}|\/-)?$/iu.exec(parts[i])
     amount = m && parseAmount(m[1])
     if (amount !== null) parts.splice(i, 1)
   }

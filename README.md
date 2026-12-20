@@ -67,7 +67,7 @@ flowchart LR
 
 ### Decisions worth knowing
 
-- **Money is stored as whole paise, never as decimals,** so totals do not pick up rounding errors.
+- **Amounts can have up to two decimals, such as ₹99.50.** Inside the app they are kept as whole paise (9950), so totals do not pick up rounding errors.
 - **Repayments clear the oldest return date first,** so the late amount stays right after a part payment.
 - **Repeat dates are counted from the first one.** A payment on 31 January falls on 28 February, then goes back to 31 March.
 - **Every row of a backup is checked before anything is replaced,** so a damaged file cannot wipe good data.

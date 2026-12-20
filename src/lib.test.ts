@@ -124,6 +124,10 @@ describe('quick entry', () => {
     expect(parseQuick('auto 80/-')).toMatchObject({ amount: 8000, note: 'auto' })
     expect(parseQuick('dinner')).toMatchObject({ amount: null, note: 'dinner' })
   })
+  it('reads up to two decimals, with or without a number before the dot', () => {
+    expect(['chai 20.75', 'chai 20.5', 'chai .50', 'chai ₹.5'].map((s) => parseQuick(s).amount)).toEqual([2075, 2050, 50, 50])
+    expect(parseQuick('chai 20.755').amount).toBeNull()
+  })
   it('understands kal', () => {
     const y = new Date(); y.setDate(y.getDate() - 1)
     expect(parseQuick('kal chai 20')).toMatchObject({ note: 'chai', date: today(y) })
